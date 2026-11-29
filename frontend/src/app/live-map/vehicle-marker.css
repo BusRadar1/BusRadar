@@ -1,0 +1,38 @@
+/*
+ * Global on purpose: Leaflet builds marker elements itself, outside the component template, so
+ * Angular's scoped component styles never reach them. Registered in angular.json.
+ *
+ * The sizes here are mirrored in vehicle-layer.ts, which uses them to work out iconAnchor.
+ */
+
+.vehicle-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* The markers are not interactive, so they must not swallow drags meant for the map. */
+  pointer-events: none;
+}
+
+.vehicle-marker__line {
+  height: 14px;
+  margin-bottom: 2px;
+  font:
+    600 11px/14px system-ui,
+    sans-serif;
+  color: rgb(28, 28, 30);
+  white-space: nowrap;
+  /* A white halo keeps the number readable over streets, parks and water alike. */
+  text-shadow:
+    0 0 2px rgb(255, 255, 255),
+    0 0 2px rgb(255, 255, 255),
+    0 0 2px rgb(255, 255, 255);
+}
+
+.vehicle-marker__dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgb(255, 255, 255);
+  border-radius: 50%;
+  background: rgb(0, 90, 200);
+}

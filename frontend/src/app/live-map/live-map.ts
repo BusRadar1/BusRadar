@@ -1,15 +1,20 @@
 import {
   AfterViewInit,
   Component,
+  DestroyRef,
   ElementRef,
   inject,
   OnDestroy,
   PendingTasks,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import * as L from 'leaflet';
+import { VehiclesApi } from '../vehicles/vehicles-api';
+import { pollVehicles } from '../vehicles/vehicles-poll';
 import { CLEAN_LAYER_FACTORY, createOsmLayer } from './base-layers';
 import { BASE_MAPS, MAP_ZOOM, TRICITY_BOUNDS, TRICITY_CENTER } from './map-config';
+import { VehicleLayer } from './vehicle-layer';
 
 @Component({
   selector: 'app-live-map',
@@ -20,6 +25,9 @@ export class LiveMap implements AfterViewInit, OnDestroy {
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('map');
   private readonly createCleanLayer = inject(CLEAN_LAYER_FACTORY);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly vehiclesApi = inject(VehiclesApi);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly vehicles = new VehicleLayer();
   private map?: L.Map;
 
   ngAfterViewInit(): void {
@@ -31,10 +39,18 @@ export class LiveMap implements AfterViewInit, OnDestroy {
     }).setView(TRICITY_CENTER, MAP_ZOOM.initial);
     this.map = map;
 
+    // The vehicles sit in Leaflet's marker pane, which is above every base layer, so they stay
+    // visible and untouched when the base map is switched in the layer control.
+    this.vehicles.addTo(map);
     void this.pendingTasks.run(() => this.addBaseLayers(map));
+
+    pollVehicles(this.vehiclesApi)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((vehicles) => this.vehicles.update(vehicles));
   }
 
   ngOnDestroy(): void {
+    this.vehicles.remove();
     this.map?.remove();
     this.map = undefined;
   }

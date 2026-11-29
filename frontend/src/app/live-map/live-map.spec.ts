@@ -1,14 +1,38 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import * as L from 'leaflet';
+import { EMPTY, Observable, Subject } from 'rxjs';
+import type { Vehicle } from '../vehicles/vehicle';
+import { VehiclesApi } from '../vehicles/vehicles-api';
 import { CLEAN_LAYER_FACTORY, type CleanLayerFactory } from './base-layers';
 import { LiveMap } from './live-map';
 import { BASE_MAPS, MAP_ZOOM, TRICITY_BOUNDS } from './map-config';
+import { VEHICLE_ICON } from './vehicle-layer';
+
+function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
+  return {
+    vehicleId: 145989,
+    vehicleCode: '2810',
+    line: '123',
+    headsign: 'Brama Wyżynna',
+    lat: 54.334,
+    lon: 18.655,
+    direction: 270,
+    speed: 20,
+    delaySeconds: 35,
+    readAt: '2026-11-08T17:16:32Z',
+    ...overrides,
+  };
+}
 
 describe('LiveMap', () => {
-  async function createMap(factory: CleanLayerFactory) {
+  // The data source is stubbed in every test: no test reaches the tracking api.
+  async function createMap(factory: CleanLayerFactory, vehicles: Observable<Vehicle[]> = EMPTY) {
     TestBed.configureTestingModule({
       imports: [LiveMap],
-      providers: [{ provide: CLEAN_LAYER_FACTORY, useValue: factory }],
+      providers: [
+        { provide: CLEAN_LAYER_FACTORY, useValue: factory },
+        { provide: VehiclesApi, useValue: { getVehicles: () => vehicles } },
+      ],
     });
     const fixture = TestBed.createComponent(LiveMap);
     await fixture.whenStable();
@@ -109,7 +133,10 @@ describe('LiveMap', () => {
 
       TestBed.configureTestingModule({
         imports: [LiveMap],
-        providers: [{ provide: CLEAN_LAYER_FACTORY, useValue: () => pending }],
+        providers: [
+          { provide: CLEAN_LAYER_FACTORY, useValue: () => pending },
+          { provide: VehiclesApi, useValue: { getVehicles: () => EMPTY } },
+        ],
       });
       const fixture = TestBed.createComponent(LiveMap);
       fixture.detectChanges();
@@ -121,6 +148,88 @@ describe('LiveMap', () => {
       await Promise.resolve();
 
       expect(map.hasLayer(clean)).toBe(false);
+    });
+  });
+
+  describe('with vehicles from the tracking api', () => {
+    const clean = L.layerGroup();
+    let vehicles: Subject<Vehicle[]>;
+    let fixture: ComponentFixture<LiveMap>;
+    let element: HTMLElement;
+    let map: L.Map;
+
+    beforeEach(async () => {
+      vehicles = new Subject<Vehicle[]>();
+      ({ fixture, element, map } = await createMap(
+        () => Promise.resolve(clean),
+        vehicles.asObservable(),
+      ));
+    });
+
+    function markers(): HTMLElement[] {
+      return Array.from(element.querySelectorAll<HTMLElement>(`.${VEHICLE_ICON.className}`));
+    }
+
+    function lines(): (string | null | undefined)[] {
+      return markers().map(
+        (marker) => marker.querySelector(`.${VEHICLE_ICON.lineClass}`)?.textContent,
+      );
+    }
+
+    it('should show a dot with the line number for every vehicle', () => {
+      vehicles.next([vehicle({ vehicleId: 1 }), vehicle({ vehicleId: 2, line: '8' })]);
+
+      expect(markers()).toHaveLength(2);
+      expect(lines()).toEqual(['123', '8']);
+    });
+
+    it('should move a marker when the next response arrives', () => {
+      vehicles.next([vehicle({ vehicleId: 1, lat: 54.3, lon: 18.6 })]);
+      const before = markers()[0];
+
+      vehicles.next([vehicle({ vehicleId: 1, lat: 54.4, lon: 18.7 })]);
+
+      expect(markers()).toHaveLength(1);
+      expect(markers()[0]).toBe(before);
+    });
+
+    it('should remove a marker for a vehicle that is no longer reported', () => {
+      vehicles.next([vehicle({ vehicleId: 1 }), vehicle({ vehicleId: 2 })]);
+
+      vehicles.next([vehicle({ vehicleId: 2 })]);
+
+      expect(markers()).toHaveLength(1);
+    });
+
+    it('should keep the markers already on the map when a request fails', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vehicles.next([vehicle({ vehicleId: 1 })]);
+
+      vehicles.error(new Error('the tracking service is offline'));
+
+      expect(markers()).toHaveLength(1);
+      expect(consoleError).toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
+    it('should keep the vehicles when the base map is switched', () => {
+      vehicles.next([vehicle({ vehicleId: 1 })]);
+      const osmInput = Array.from(
+        element.querySelectorAll<HTMLInputElement>('.leaflet-control-layers-base input'),
+      ).find((input) => input.closest('label')?.textContent?.trim() === BASE_MAPS.osm.label);
+
+      osmInput?.click();
+
+      expect(map.hasLayer(clean)).toBe(false);
+      expect(markers()).toHaveLength(1);
+    });
+
+    it('should stop polling when the component is destroyed', () => {
+      expect(vehicles.observed).toBe(true);
+
+      fixture.destroy();
+
+      expect(vehicles.observed).toBe(false);
     });
   });
 });

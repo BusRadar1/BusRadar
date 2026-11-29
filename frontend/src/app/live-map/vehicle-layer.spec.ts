@@ -1,0 +1,171 @@
+import * as L from 'leaflet';
+import type { Vehicle } from '../vehicles/vehicle';
+import { MAP_ZOOM, TRICITY_CENTER } from './map-config';
+import { VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
+
+function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
+  return {
+    vehicleId: 145989,
+    vehicleCode: '2810',
+    line: '123',
+    headsign: 'Brama Wyżynna',
+    lat: 54.334,
+    lon: 18.655,
+    direction: 270,
+    speed: 20,
+    delaySeconds: 35,
+    readAt: '2026-11-08T17:16:32Z',
+    ...overrides,
+  };
+}
+
+// Roughly the number of vehicles the ZTM API reports during the day.
+const FLEET_SIZE = 400;
+
+function fleet(): Vehicle[] {
+  return Array.from({ length: FLEET_SIZE }, (_, index) =>
+    vehicle({
+      vehicleId: 1000 + index,
+      line: String(100 + index),
+      lat: 54.3 + index / 10_000,
+      lon: 18.6 + index / 10_000,
+    }),
+  );
+}
+
+describe('VehicleLayer', () => {
+  let container: HTMLElement;
+  let map: L.Map;
+  let layer: VehicleLayer;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    container.style.width = '800px';
+    container.style.height = '600px';
+    document.body.append(container);
+    map = L.map(container).setView(TRICITY_CENTER, MAP_ZOOM.initial);
+    layer = new VehicleLayer().addTo(map);
+  });
+
+  afterEach(() => {
+    layer.remove();
+    map.remove();
+    container.remove();
+  });
+
+  function markerElements(): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>(`.${VEHICLE_ICON.className}`));
+  }
+
+  function elementOf(vehicleId: number): HTMLElement {
+    const element = layer.markerFor(vehicleId)?.getElement();
+    if (!element) {
+      throw new Error(`Vehicle ${vehicleId} has no marker on the map`);
+    }
+    return element;
+  }
+
+  function labelOf(vehicleId: number): string | null | undefined {
+    return elementOf(vehicleId).querySelector(`.${VEHICLE_ICON.lineClass}`)?.textContent;
+  }
+
+  it('should add one marker per vehicle', () => {
+    layer.update(fleet());
+
+    expect(layer.size).toBe(FLEET_SIZE);
+    expect(markerElements()).toHaveLength(FLEET_SIZE);
+  });
+
+  it('should move a vehicle it already knows instead of adding a second marker', () => {
+    layer.update([vehicle({ vehicleId: 1, lat: 54.3, lon: 18.6 })]);
+
+    layer.update([vehicle({ vehicleId: 1, lat: 54.4, lon: 18.7 })]);
+
+    expect(layer.markerFor(1)?.getLatLng()).toEqual(L.latLng(54.4, 18.7));
+    expect(layer.size).toBe(1);
+    expect(markerElements()).toHaveLength(1);
+  });
+
+  it('should keep the element of an existing marker when it moves', () => {
+    layer.update([vehicle({ vehicleId: 1, lat: 54.3, lon: 18.6 })]);
+    const before = elementOf(1);
+
+    layer.update([vehicle({ vehicleId: 1, lat: 54.4, lon: 18.7 })]);
+
+    expect(elementOf(1)).toBe(before);
+  });
+
+  // The point of reusing markers: an update of the whole fleet must not replace 400 DOM nodes.
+  it('should not rebuild any element when the whole fleet moves', () => {
+    layer.update(fleet());
+    const sampled = [1000, 1200, 1399];
+    const before = sampled.map((vehicleId) => elementOf(vehicleId));
+
+    layer.update(fleet().map((moved) => ({ ...moved, lat: moved.lat + 0.001 })));
+
+    sampled.forEach((vehicleId, index) => {
+      expect(elementOf(vehicleId)).toBe(before[index]);
+    });
+    expect(markerElements()).toHaveLength(FLEET_SIZE);
+  });
+
+  it('should remove a vehicle that is missing from the update', () => {
+    layer.update([vehicle({ vehicleId: 1 }), vehicle({ vehicleId: 2 })]);
+
+    layer.update([vehicle({ vehicleId: 1 })]);
+
+    expect(layer.size).toBe(1);
+    expect(layer.markerFor(2)).toBeUndefined();
+    expect(markerElements()).toHaveLength(1);
+  });
+
+  it('should remove every marker when no vehicle is reported', () => {
+    layer.update(fleet());
+
+    layer.update([]);
+
+    expect(layer.size).toBe(0);
+    expect(markerElements()).toHaveLength(0);
+  });
+
+  it('should show the line number above the dot', () => {
+    layer.update([vehicle({ vehicleId: 1, line: 'M32' })]);
+
+    expect(labelOf(1)).toBe('M32');
+    expect(Array.from(elementOf(1).children).map((child) => child.className)).toEqual([
+      VEHICLE_ICON.lineClass,
+      VEHICLE_ICON.dotClass,
+    ]);
+  });
+
+  it('should put the centre of the dot on the coordinate', () => {
+    layer.update([vehicle({ vehicleId: 1 })]);
+    const icon = layer.markerFor(1)?.options.icon as L.DivIcon;
+    const [width, height] = VEHICLE_ICON.size;
+    const [anchorX, anchorY] = VEHICLE_ICON.anchor;
+
+    expect(icon.options.iconAnchor).toEqual(VEHICLE_ICON.anchor);
+    expect(anchorX).toBe(width / 2);
+    // The dot sits at the bottom of the box, so its centre is half a dot above the bottom edge.
+    expect(height - anchorY).toBe(VEHICLE_ICON.dotSize / 2);
+  });
+
+  it('should relabel a vehicle that changed line without replacing its element', () => {
+    layer.update([vehicle({ vehicleId: 1, line: '123' })]);
+    const before = elementOf(1);
+
+    layer.update([vehicle({ vehicleId: 1, line: '8' })]);
+
+    expect(labelOf(1)).toBe('8');
+    expect(elementOf(1)).toBe(before);
+  });
+
+  it('should not let a line name inject markup', () => {
+    const line = '<img src=x onerror=alert(1)>';
+
+    layer.update([vehicle({ vehicleId: 1, line })]);
+
+    expect(elementOf(1).querySelector('img')).toBeNull();
+    expect(labelOf(1)).toBe(line);
+  });
+});

@@ -36,3 +36,16 @@
   border-radius: 50%;
   background: rgb(0, 90, 200);
 }
+
+/* Delay colours. The limits between them are set in vehicles/vehicle-style.config.ts. */
+.vehicle-marker--on-time .vehicle-marker__dot {
+  background: rgb(30, 150, 70);
+}
+
+.vehicle-marker--late .vehicle-marker__dot {
+  background: rgb(235, 150, 0);
+}
+
+.vehicle-marker--very-late .vehicle-marker__dot {
+  background: rgb(215, 40, 40);
+}

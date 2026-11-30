@@ -1,5 +1,6 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
+import { type VehicleStatus, vehicleStatus } from '../vehicles/vehicle-status';
 
 // The icon is a line number above a dot. These sizes are mirrored in vehicle-marker.css; change
 // both together, because iconAnchor is calculated from them.
@@ -12,6 +13,7 @@ export const VEHICLE_ICON = {
   className: 'vehicle-marker',
   lineClass: 'vehicle-marker__line',
   dotClass: 'vehicle-marker__dot',
+  statusClassPrefix: 'vehicle-marker--',
   dotSize: DOT_SIZE,
   size: [ICON_WIDTH, LABEL_HEIGHT + LABEL_GAP + DOT_SIZE] as L.PointTuple,
   // The anchor points at the centre of the dot, not at the centre of the box. Anchoring the box
@@ -32,9 +34,13 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
-function createIcon(line: string): L.DivIcon {
+export function statusClass(status: VehicleStatus): string {
+  return `${VEHICLE_ICON.statusClassPrefix}${status}`;
+}
+
+function createIcon(line: string, status: VehicleStatus): L.DivIcon {
   return L.divIcon({
-    className: VEHICLE_ICON.className,
+    className: `${VEHICLE_ICON.className} ${statusClass(status)}`,
     iconSize: VEHICLE_ICON.size,
     iconAnchor: VEHICLE_ICON.anchor,
     html:
@@ -46,6 +52,7 @@ function createIcon(line: string): L.DivIcon {
 interface TrackedVehicle {
   readonly marker: L.Marker;
   line: string;
+  status: VehicleStatus;
 }
 
 /**
@@ -70,24 +77,26 @@ export class VehicleLayer {
     this.tracked.clear();
   }
 
-  /** Adds vehicles that are new, moves the ones already known, drops the ones that are gone. */
-  update(vehicles: readonly Vehicle[]): void {
+  update(vehicles: readonly Vehicle[], now: number = Date.now()): void {
     const received = new Set<number>();
 
     for (const vehicle of vehicles) {
       received.add(vehicle.vehicleId);
+      const status = vehicleStatus(vehicle, now);
       const tracked = this.tracked.get(vehicle.vehicleId);
 
       if (!tracked) {
-        this.tracked.set(vehicle.vehicleId, this.add(vehicle));
+        this.tracked.set(vehicle.vehicleId, this.add(vehicle, status));
         continue;
       }
 
       tracked.marker.setLatLng([vehicle.lat, vehicle.lon]);
       // A vehicle keeps its id across trips, so it can show up on a different line later.
       if (tracked.line !== vehicle.line) {
-        this.relabel(tracked.marker, vehicle.line);
-        tracked.line = vehicle.line;
+        this.relabel(tracked, vehicle.line);
+      }
+      if (tracked.status !== status) {
+        this.restyle(tracked, status);
       }
     }
 
@@ -109,25 +118,37 @@ export class VehicleLayer {
     return this.tracked.size;
   }
 
-  private add(vehicle: Vehicle): TrackedVehicle {
+  private add(vehicle: Vehicle, status: VehicleStatus): TrackedVehicle {
     const marker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: createIcon(vehicle.line),
+      icon: createIcon(vehicle.line, status),
       // Nothing reacts to a click on a vehicle yet, and skipping mouse and keyboard handling keeps
       // several hundred markers cheap to add and move.
       interactive: false,
       keyboard: false,
     });
     this.group.addLayer(marker);
-    return { marker, line: vehicle.line };
+    return { marker, line: vehicle.line, status };
   }
 
-  private relabel(marker: L.Marker, line: string): void {
-    const label = marker.getElement()?.querySelector(`.${VEHICLE_ICON.lineClass}`);
+  private relabel(tracked: TrackedVehicle, line: string): void {
+    tracked.line = line;
+    const label = tracked.marker.getElement()?.querySelector(`.${VEHICLE_ICON.lineClass}`);
     if (label) {
       // Writing the text keeps the element; setIcon would replace the whole node.
       label.textContent = line;
       return;
     }
-    marker.setIcon(createIcon(line));
+    tracked.marker.setIcon(createIcon(line, tracked.status));
+  }
+
+  private restyle(tracked: TrackedVehicle, status: VehicleStatus): void {
+    const element = tracked.marker.getElement();
+    if (element) {
+      // Swapping the class keeps the element, for the same reason as in relabel.
+      element.classList.replace(statusClass(tracked.status), statusClass(status));
+    } else {
+      tracked.marker.setIcon(createIcon(tracked.line, status));
+    }
+    tracked.status = status;
   }
 }

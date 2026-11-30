@@ -1,7 +1,7 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
 import { MAP_ZOOM, TRICITY_CENTER } from './map-config';
-import { VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
+import { statusClass, VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {
@@ -18,6 +18,9 @@ function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     ...overrides,
   };
 }
+
+// Ten seconds after the readAt of the default vehicle, so its position counts as fresh.
+const NOW = Date.parse('2026-11-08T17:16:42Z');
 
 // Roughly the number of vehicles the ZTM API reports during the day.
 const FLEET_SIZE = 400;
@@ -167,5 +170,53 @@ describe('VehicleLayer', () => {
 
     expect(elementOf(1).querySelector('img')).toBeNull();
     expect(labelOf(1)).toBe(line);
+  });
+
+  describe('delay colour', () => {
+    function delayedVehicle(delaySeconds: number): Vehicle {
+      return vehicle({ vehicleId: 1, delaySeconds });
+    }
+
+    it.each([
+      [-120, 'on-time'],
+      [35, 'on-time'],
+      [180, 'on-time'],
+      [240, 'late'],
+      [400, 'very-late'],
+      [3827, 'very-late'],
+    ] as const)('should colour a vehicle delayed by %i s as %s', (delay, status) => {
+      layer.update([delayedVehicle(delay)], NOW);
+
+      expect(elementOf(1).classList).toContain(statusClass(status));
+    });
+
+    it('should give a marker exactly one status class', () => {
+      layer.update([delayedVehicle(400)], NOW);
+
+      const statusClasses = Array.from(elementOf(1).classList).filter((name) =>
+        name.startsWith(VEHICLE_ICON.statusClassPrefix),
+      );
+      expect(statusClasses).toEqual([statusClass('very-late')]);
+    });
+
+    it('should change the colour when the delay changes, keeping the element', () => {
+      layer.update([delayedVehicle(60)], NOW);
+      const before = elementOf(1);
+
+      layer.update([delayedVehicle(400)], NOW);
+
+      expect(elementOf(1)).toBe(before);
+      expect(before.classList).toContain(statusClass('very-late'));
+      expect(before.classList).not.toContain(statusClass('on-time'));
+    });
+
+    it('should keep the colour when the vehicle changes line', () => {
+      layer.update([vehicle({ vehicleId: 1, line: '123', delaySeconds: 240 })], NOW);
+
+      layer.update([vehicle({ vehicleId: 1, line: '8', delaySeconds: 240 })], NOW);
+
+      expect(labelOf(1)).toBe('8');
+      expect(elementOf(1).classList).toContain(statusClass('late'));
+    });
   });
 });

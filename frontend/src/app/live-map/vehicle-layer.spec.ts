@@ -42,6 +42,8 @@ describe('VehicleLayer', () => {
   let layer: VehicleLayer;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     container = document.createElement('div');
     container.style.width = '800px';
     container.style.height = '600px';
@@ -51,6 +53,7 @@ describe('VehicleLayer', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     layer.remove();
     map.remove();
     container.remove();
@@ -217,6 +220,55 @@ describe('VehicleLayer', () => {
 
       expect(labelOf(1)).toBe('8');
       expect(elementOf(1).classList).toContain(statusClass('late'));
+    });
+  });
+
+  describe('position age', () => {
+    const MINUTE = 60 * 1000;
+
+    function readMinutesAgo(minutes: number): string {
+      return new Date(NOW - minutes * MINUTE).toISOString();
+    }
+
+    it('should grey out a vehicle whose position is older than 2 minutes', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 400, readAt: readMinutesAgo(3) })]);
+
+      expect(elementOf(1).classList).toContain(statusClass('stale'));
+      expect(elementOf(1).classList).not.toContain(statusClass('very-late'));
+    });
+
+    it('should not add a vehicle whose position is older than 5 minutes', () => {
+      layer.update([
+        vehicle({ vehicleId: 1, readAt: readMinutesAgo(6) }),
+        vehicle({ vehicleId: 2, readAt: readMinutesAgo(1) }),
+      ]);
+
+      expect(layer.markerFor(1)).toBeUndefined();
+      expect(layer.size).toBe(1);
+      expect(markerElements()).toHaveLength(1);
+    });
+
+    it('should grey out and then remove a vehicle that stops reporting', () => {
+      const silent = vehicle({ vehicleId: 1, readAt: readMinutesAgo(0) });
+      layer.update([silent]);
+      const element = elementOf(1);
+
+      layer.update([silent], NOW + 3 * MINUTE);
+      expect(elementOf(1)).toBe(element);
+      expect(element.classList).toContain(statusClass('stale'));
+
+      layer.update([silent], NOW + 6 * MINUTE);
+      expect(layer.markerFor(1)).toBeUndefined();
+      expect(markerElements()).toHaveLength(0);
+    });
+
+    it('should bring back the delay colour when a fresh position arrives', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 240, readAt: readMinutesAgo(3) })]);
+
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 240, readAt: readMinutesAgo(0) })]);
+
+      expect(elementOf(1).classList).toContain(statusClass('late'));
+      expect(elementOf(1).classList).not.toContain(statusClass('stale'));
     });
   });
 });

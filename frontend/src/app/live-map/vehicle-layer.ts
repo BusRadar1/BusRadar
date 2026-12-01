@@ -81,8 +81,12 @@ export class VehicleLayer {
     const received = new Set<number>();
 
     for (const vehicle of vehicles) {
-      received.add(vehicle.vehicleId);
       const status = vehicleStatus(vehicle, now);
+      // The tracking service keeps the last position of every vehicle, even one that stopped
+      if (status === 'expired') {
+        continue;
+      }
+      received.add(vehicle.vehicleId);
       const tracked = this.tracked.get(vehicle.vehicleId);
 
       if (!tracked) {

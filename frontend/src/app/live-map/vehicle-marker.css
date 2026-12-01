@@ -49,3 +49,12 @@
 .vehicle-marker--very-late .vehicle-marker__dot {
   background: rgb(215, 40, 40);
 }
+
+/* A position too old to trust: grey and faded, whatever the delay was. */
+.vehicle-marker--stale {
+  opacity: 0.45;
+}
+
+.vehicle-marker--stale .vehicle-marker__dot {
+  background: rgb(140, 140, 145);
+}

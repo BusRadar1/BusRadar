@@ -19,7 +19,8 @@ function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     direction: 270,
     speed: 20,
     delaySeconds: 35,
-    readAt: '2026-11-08T17:16:32Z',
+    // Fresh, so the vehicle is shown. How age changes a marker is covered in vehicle-layer.spec.ts.
+    readAt: new Date().toISOString(),
     ...overrides,
   };
 }

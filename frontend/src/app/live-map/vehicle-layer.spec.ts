@@ -1,7 +1,9 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
 import { MAP_ZOOM, TRICITY_CENTER } from './map-config';
-import { VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
+import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
+import { VEHICLE_POPUP } from '../vehicles/vehicle-popup';
+import { statusClass, VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {
@@ -18,6 +20,9 @@ function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     ...overrides,
   };
 }
+
+// Ten seconds after the readAt of the default vehicle, so its position counts as fresh.
+const NOW = Date.parse('2026-11-08T17:16:42Z');
 
 // Roughly the number of vehicles the ZTM API reports during the day.
 const FLEET_SIZE = 400;
@@ -39,6 +44,8 @@ describe('VehicleLayer', () => {
   let layer: VehicleLayer;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     container = document.createElement('div');
     container.style.width = '800px';
     container.style.height = '600px';
@@ -48,6 +55,7 @@ describe('VehicleLayer', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     layer.remove();
     map.remove();
     container.remove();
@@ -167,5 +175,202 @@ describe('VehicleLayer', () => {
 
     expect(elementOf(1).querySelector('img')).toBeNull();
     expect(labelOf(1)).toBe(line);
+  });
+
+  describe('delay colour', () => {
+    function delayedVehicle(delaySeconds: number): Vehicle {
+      return vehicle({ vehicleId: 1, delaySeconds });
+    }
+
+    it.each([
+      [-120, 'on-time'],
+      [35, 'on-time'],
+      [180, 'on-time'],
+      [240, 'late'],
+      [400, 'very-late'],
+      [3827, 'very-late'],
+    ] as const)('should colour a vehicle delayed by %i s as %s', (delay, status) => {
+      layer.update([delayedVehicle(delay)], NOW);
+
+      expect(elementOf(1).classList).toContain(statusClass(status));
+    });
+
+    it('should give a marker exactly one status class', () => {
+      layer.update([delayedVehicle(400)], NOW);
+
+      const statusClasses = Array.from(elementOf(1).classList).filter((name) =>
+        name.startsWith(VEHICLE_ICON.statusClassPrefix),
+      );
+      expect(statusClasses).toEqual([statusClass('very-late')]);
+    });
+
+    it('should change the colour when the delay changes, keeping the element', () => {
+      layer.update([delayedVehicle(60)], NOW);
+      const before = elementOf(1);
+
+      layer.update([delayedVehicle(400)], NOW);
+
+      expect(elementOf(1)).toBe(before);
+      expect(before.classList).toContain(statusClass('very-late'));
+      expect(before.classList).not.toContain(statusClass('on-time'));
+    });
+
+    it('should keep the colour when the vehicle changes line', () => {
+      layer.update([vehicle({ vehicleId: 1, line: '123', delaySeconds: 240 })], NOW);
+
+      layer.update([vehicle({ vehicleId: 1, line: '8', delaySeconds: 240 })], NOW);
+
+      expect(labelOf(1)).toBe('8');
+      expect(elementOf(1).classList).toContain(statusClass('late'));
+    });
+  });
+
+  describe('position age', () => {
+    const MINUTE = 60 * 1000;
+
+    function readMinutesAgo(minutes: number): string {
+      return new Date(NOW - minutes * MINUTE).toISOString();
+    }
+
+    it('should grey out a vehicle whose position is older than 2 minutes', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 400, readAt: readMinutesAgo(3) })]);
+
+      expect(elementOf(1).classList).toContain(statusClass('stale'));
+      expect(elementOf(1).classList).not.toContain(statusClass('very-late'));
+    });
+
+    it('should not add a vehicle whose position is older than 5 minutes', () => {
+      layer.update([
+        vehicle({ vehicleId: 1, readAt: readMinutesAgo(6) }),
+        vehicle({ vehicleId: 2, readAt: readMinutesAgo(1) }),
+      ]);
+
+      expect(layer.markerFor(1)).toBeUndefined();
+      expect(layer.size).toBe(1);
+      expect(markerElements()).toHaveLength(1);
+    });
+
+    it('should grey out and then remove a vehicle that stops reporting', () => {
+      const silent = vehicle({ vehicleId: 1, readAt: readMinutesAgo(0) });
+      layer.update([silent]);
+      const element = elementOf(1);
+
+      layer.update([silent], NOW + 3 * MINUTE);
+      expect(elementOf(1)).toBe(element);
+      expect(element.classList).toContain(statusClass('stale'));
+
+      layer.update([silent], NOW + 6 * MINUTE);
+      expect(layer.markerFor(1)).toBeUndefined();
+      expect(markerElements()).toHaveLength(0);
+    });
+
+    it('should bring back the delay colour when a fresh position arrives', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 240, readAt: readMinutesAgo(3) })]);
+
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 240, readAt: readMinutesAgo(0) })]);
+
+      expect(elementOf(1).classList).toContain(statusClass('late'));
+      expect(elementOf(1).classList).not.toContain(statusClass('stale'));
+    });
+  });
+
+  describe('line labels', () => {
+    function labelsHidden(): boolean {
+      return container.classList.contains(VEHICLE_ICON.labelsHiddenClass);
+    }
+
+    function zoomTo(zoom: number): void {
+      map.setZoom(zoom, { animate: false });
+    }
+
+    it('should hide the labels at the initial zoom, below the limit', () => {
+      expect(MAP_ZOOM.initial).toBeLessThan(LABEL_MIN_ZOOM);
+      expect(labelsHidden()).toBe(true);
+    });
+
+    it('should show the labels from the limit in', () => {
+      zoomTo(LABEL_MIN_ZOOM);
+      expect(labelsHidden()).toBe(false);
+
+      zoomTo(LABEL_MIN_ZOOM + 2);
+      expect(labelsHidden()).toBe(false);
+    });
+
+    it('should hide the labels again when zooming back out', () => {
+      zoomTo(LABEL_MIN_ZOOM);
+
+      zoomTo(LABEL_MIN_ZOOM - 1);
+
+      expect(labelsHidden()).toBe(true);
+    });
+
+    it('should keep the label text in the marker while it is hidden', () => {
+      layer.update([vehicle({ vehicleId: 1, line: 'N9' })]);
+
+      expect(labelsHidden()).toBe(true);
+      expect(labelOf(1)).toBe('N9');
+    });
+
+    it('should leave the map container clean and stop listening when removed', () => {
+      layer.remove();
+      expect(labelsHidden()).toBe(false);
+
+      zoomTo(LABEL_MIN_ZOOM - 1);
+      expect(labelsHidden()).toBe(false);
+    });
+  });
+
+  describe('popup', () => {
+    function popupElement(): HTMLElement | null {
+      return container.querySelector<HTMLElement>(`.${VEHICLE_POPUP.className}`);
+    }
+
+    function clickDot(vehicleId: number): void {
+      elementOf(vehicleId)
+        .querySelector(`.${VEHICLE_ICON.dotClass}`)
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }
+
+    it('should open a popup with the vehicle details when the dot is clicked', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 240 })]);
+
+      clickDot(1);
+
+      expect(layer.markerFor(1)?.isPopupOpen()).toBe(true);
+      expect(popupElement()?.textContent).toContain('123 → Brama Wyżynna');
+      expect(popupElement()?.textContent).toContain('Delay: +4 min');
+      expect(popupElement()?.textContent).toContain('Vehicle: 2810');
+      // The default vehicle was read 10 s before NOW.
+      expect(popupElement()?.textContent).toContain('updated 10 s ago');
+    });
+
+    it('should not build a popup before a click', () => {
+      layer.update([vehicle({ vehicleId: 1 })]);
+
+      expect(layer.markerFor(1)?.isPopupOpen()).toBe(false);
+      expect(popupElement()).toBeNull();
+    });
+
+    it('should refresh an open popup when new data arrives', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 60 })]);
+      clickDot(1);
+
+      vi.setSystemTime(NOW + 20_000);
+      layer.update([
+        vehicle({ vehicleId: 1, delaySeconds: 400, readAt: new Date(NOW + 15_000).toISOString() }),
+      ]);
+
+      expect(popupElement()?.textContent).toContain('Delay: +7 min');
+      expect(popupElement()?.textContent).toContain('updated 5 s ago');
+    });
+
+    it('should close the popup when its vehicle leaves the map', () => {
+      layer.update([vehicle({ vehicleId: 1 })]);
+      clickDot(1);
+
+      layer.update([]);
+
+      expect(popupElement()).toBeNull();
+    });
   });
 });

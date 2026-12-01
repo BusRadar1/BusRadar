@@ -1,5 +1,6 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
+import { vehiclePopup } from '../vehicles/vehicle-popup';
 import { type VehicleStatus, vehicleStatus } from '../vehicles/vehicle-status';
 import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
 
@@ -21,6 +22,7 @@ export const VEHICLE_ICON = {
   // The anchor points at the centre of the dot, not at the centre of the box. Anchoring the box
   // would draw every vehicle half a label north of where it actually is.
   anchor: [ICON_WIDTH / 2, LABEL_HEIGHT + LABEL_GAP + DOT_SIZE / 2] as L.PointTuple,
+  popupAnchor: [0, -DOT_SIZE / 2] as L.PointTuple,
 } as const;
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -45,6 +47,7 @@ function createIcon(line: string, status: VehicleStatus): L.DivIcon {
     className: `${VEHICLE_ICON.className} ${statusClass(status)}`,
     iconSize: VEHICLE_ICON.size,
     iconAnchor: VEHICLE_ICON.anchor,
+    popupAnchor: VEHICLE_ICON.popupAnchor,
     html:
       `<span class="${VEHICLE_ICON.lineClass}">${escapeHtml(line)}</span>` +
       `<span class="${VEHICLE_ICON.dotClass}"></span>`,
@@ -55,6 +58,7 @@ interface TrackedVehicle {
   readonly marker: L.Marker;
   line: string;
   status: VehicleStatus;
+  vehicle: Vehicle;
 }
 
 /**
@@ -112,6 +116,7 @@ export class VehicleLayer {
         continue;
       }
 
+      tracked.vehicle = vehicle;
       tracked.marker.setLatLng([vehicle.lat, vehicle.lon]);
       // A vehicle keeps its id across trips, so it can show up on a different line later.
       if (tracked.line !== vehicle.line) {
@@ -119,6 +124,10 @@ export class VehicleLayer {
       }
       if (tracked.status !== status) {
         this.restyle(tracked, status);
+      }
+      // An open popup shows the new delay and age at once, instead of waiting to be reopened.
+      if (tracked.marker.isPopupOpen()) {
+        tracked.marker.getPopup()?.update();
       }
     }
 
@@ -143,13 +152,15 @@ export class VehicleLayer {
   private add(vehicle: Vehicle, status: VehicleStatus): TrackedVehicle {
     const marker = L.marker([vehicle.lat, vehicle.lon], {
       icon: createIcon(vehicle.line, status),
-      // Nothing reacts to a click on a vehicle yet, and skipping mouse and keyboard handling keeps
-      // several hundred markers cheap to add and move.
-      interactive: false,
+      // A click opens the popup. Keyboard focus stays off: 400 extra tab stops would make the rest
+      // of the page unreachable by keyboard.
+      interactive: true,
       keyboard: false,
     });
+    const tracked: TrackedVehicle = { marker, line: vehicle.line, status, vehicle };
+    marker.bindPopup(() => vehiclePopup(tracked.vehicle, Date.now()));
     this.group.addLayer(marker);
-    return { marker, line: vehicle.line, status };
+    return tracked;
   }
 
   private relabel(tracked: TrackedVehicle, line: string): void {

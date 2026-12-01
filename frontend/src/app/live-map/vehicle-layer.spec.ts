@@ -2,6 +2,7 @@ import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
 import { MAP_ZOOM, TRICITY_CENTER } from './map-config';
 import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
+import { VEHICLE_POPUP } from '../vehicles/vehicle-popup';
 import { statusClass, VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -316,6 +317,60 @@ describe('VehicleLayer', () => {
 
       zoomTo(LABEL_MIN_ZOOM - 1);
       expect(labelsHidden()).toBe(false);
+    });
+  });
+
+  describe('popup', () => {
+    function popupElement(): HTMLElement | null {
+      return container.querySelector<HTMLElement>(`.${VEHICLE_POPUP.className}`);
+    }
+
+    function clickDot(vehicleId: number): void {
+      elementOf(vehicleId)
+        .querySelector(`.${VEHICLE_ICON.dotClass}`)
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }
+
+    it('should open a popup with the vehicle details when the dot is clicked', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 240 })]);
+
+      clickDot(1);
+
+      expect(layer.markerFor(1)?.isPopupOpen()).toBe(true);
+      expect(popupElement()?.textContent).toContain('123 → Brama Wyżynna');
+      expect(popupElement()?.textContent).toContain('Delay: +4 min');
+      expect(popupElement()?.textContent).toContain('Vehicle: 2810');
+      // The default vehicle was read 10 s before NOW.
+      expect(popupElement()?.textContent).toContain('updated 10 s ago');
+    });
+
+    it('should not build a popup before a click', () => {
+      layer.update([vehicle({ vehicleId: 1 })]);
+
+      expect(layer.markerFor(1)?.isPopupOpen()).toBe(false);
+      expect(popupElement()).toBeNull();
+    });
+
+    it('should refresh an open popup when new data arrives', () => {
+      layer.update([vehicle({ vehicleId: 1, delaySeconds: 60 })]);
+      clickDot(1);
+
+      vi.setSystemTime(NOW + 20_000);
+      layer.update([
+        vehicle({ vehicleId: 1, delaySeconds: 400, readAt: new Date(NOW + 15_000).toISOString() }),
+      ]);
+
+      expect(popupElement()?.textContent).toContain('Delay: +7 min');
+      expect(popupElement()?.textContent).toContain('updated 5 s ago');
+    });
+
+    it('should close the popup when its vehicle leaves the map', () => {
+      layer.update([vehicle({ vehicleId: 1 })]);
+      clickDot(1);
+
+      layer.update([]);
+
+      expect(popupElement()).toBeNull();
     });
   });
 });

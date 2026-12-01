@@ -37,6 +37,11 @@
   background: rgb(0, 90, 200);
 }
 
+/* Line numbers are hidden when the map is zoomed out */
+.vehicle-labels-hidden .vehicle-marker__line {
+  visibility: hidden;
+}
+
 /* Delay colours. The limits between them are set in vehicles/vehicle-style.config.ts. */
 .vehicle-marker--on-time .vehicle-marker__dot {
   background: rgb(30, 150, 70);

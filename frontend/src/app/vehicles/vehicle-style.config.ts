@@ -10,3 +10,8 @@ export const POSITION_AGE_LIMITS_MS = {
   stale: 2 * 60 * 1000,
   expired: 5 * 60 * 1000,
 } as const;
+
+/**
+ * Line numbers are shown from this zoom level in.
+ */
+export const LABEL_MIN_ZOOM = 14;

@@ -1,6 +1,7 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
 import { MAP_ZOOM, TRICITY_CENTER } from './map-config';
+import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
 import { statusClass, VEHICLE_ICON, VehicleLayer } from './vehicle-layer';
 
 function vehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -269,6 +270,52 @@ describe('VehicleLayer', () => {
 
       expect(elementOf(1).classList).toContain(statusClass('late'));
       expect(elementOf(1).classList).not.toContain(statusClass('stale'));
+    });
+  });
+
+  describe('line labels', () => {
+    function labelsHidden(): boolean {
+      return container.classList.contains(VEHICLE_ICON.labelsHiddenClass);
+    }
+
+    function zoomTo(zoom: number): void {
+      map.setZoom(zoom, { animate: false });
+    }
+
+    it('should hide the labels at the initial zoom, below the limit', () => {
+      expect(MAP_ZOOM.initial).toBeLessThan(LABEL_MIN_ZOOM);
+      expect(labelsHidden()).toBe(true);
+    });
+
+    it('should show the labels from the limit in', () => {
+      zoomTo(LABEL_MIN_ZOOM);
+      expect(labelsHidden()).toBe(false);
+
+      zoomTo(LABEL_MIN_ZOOM + 2);
+      expect(labelsHidden()).toBe(false);
+    });
+
+    it('should hide the labels again when zooming back out', () => {
+      zoomTo(LABEL_MIN_ZOOM);
+
+      zoomTo(LABEL_MIN_ZOOM - 1);
+
+      expect(labelsHidden()).toBe(true);
+    });
+
+    it('should keep the label text in the marker while it is hidden', () => {
+      layer.update([vehicle({ vehicleId: 1, line: 'N9' })]);
+
+      expect(labelsHidden()).toBe(true);
+      expect(labelOf(1)).toBe('N9');
+    });
+
+    it('should leave the map container clean and stop listening when removed', () => {
+      layer.remove();
+      expect(labelsHidden()).toBe(false);
+
+      zoomTo(LABEL_MIN_ZOOM - 1);
+      expect(labelsHidden()).toBe(false);
     });
   });
 });

@@ -1,6 +1,7 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
 import { type VehicleStatus, vehicleStatus } from '../vehicles/vehicle-status';
+import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
 
 // The icon is a line number above a dot. These sizes are mirrored in vehicle-marker.css; change
 // both together, because iconAnchor is calculated from them.
@@ -14,6 +15,7 @@ export const VEHICLE_ICON = {
   lineClass: 'vehicle-marker__line',
   dotClass: 'vehicle-marker__dot',
   statusClassPrefix: 'vehicle-marker--',
+  labelsHiddenClass: 'vehicle-labels-hidden',
   dotSize: DOT_SIZE,
   size: [ICON_WIDTH, LABEL_HEIGHT + LABEL_GAP + DOT_SIZE] as L.PointTuple,
   // The anchor points at the centre of the dot, not at the centre of the box. Anchoring the box
@@ -65,17 +67,33 @@ interface TrackedVehicle {
 export class VehicleLayer {
   private readonly group = L.layerGroup();
   private readonly tracked = new Map<number, TrackedVehicle>();
+  private map?: L.Map;
 
   addTo(map: L.Map): this {
+    this.map = map;
     this.group.addTo(map);
+    map.on('zoomend', this.toggleLabels);
+    this.toggleLabels();
     return this;
   }
 
   remove(): void {
+    if (this.map) {
+      this.map.off('zoomend', this.toggleLabels);
+      this.map.getContainer().classList.remove(VEHICLE_ICON.labelsHiddenClass);
+      this.map = undefined;
+    }
     this.group.remove();
     this.group.clearLayers();
     this.tracked.clear();
   }
+
+  private readonly toggleLabels = (): void => {
+    if (this.map) {
+      const hidden = this.map.getZoom() < LABEL_MIN_ZOOM;
+      this.map.getContainer().classList.toggle(VEHICLE_ICON.labelsHiddenClass, hidden);
+    }
+  };
 
   update(vehicles: readonly Vehicle[], now: number = Date.now()): void {
     const received = new Set<number>();

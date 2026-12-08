@@ -26,6 +26,7 @@ testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka" }
 awaitility = { module = "org.awaitility:awaitility" }
 postgresql = { module = "org.postgresql:postgresql" }
 lombok = { module = "org.projectlombok:lombok" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }

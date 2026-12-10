@@ -1,0 +1,59 @@
+/*
+ * Design tokens (ADR-006). Names describe what a value is for, not what it looks like.
+ * Components use only these tokens; raw colours and spacing belong here.
+ *
+ * The only breakpoint is 768px. Custom properties cannot be used in @media conditions,
+ * so it is written as a literal: @media (min-width: 768px).
+ */
+
+:root {
+  /* Colour */
+  --color-bg: rgb(242, 243, 240);
+  --color-surface: rgb(255, 255, 255);
+  --color-text: rgb(28, 28, 30);
+  --color-text-muted: rgb(100, 100, 105);
+  --color-border: rgb(220, 220, 224);
+  --color-primary: rgb(0, 90, 200);
+  --color-focus: rgb(0, 90, 200);
+
+  /* Delay */
+  --color-delay-on-time: rgb(30, 150, 70);
+  --color-delay-late: rgb(235, 150, 0);
+  --color-delay-very-late: rgb(215, 40, 40);
+  --color-delay-stale: rgb(140, 140, 145);
+
+  /* Spacing: 4px scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Typography */
+  --font-family: system-ui, sans-serif;
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-weight-regular: 400;
+  --font-weight-bold: 600;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.16);
+
+  /* Layer: above the map, which is isolated so Leaflet's z-index values stay inside it */
+  --z-view: 10;
+  --z-panel: 20;
+  --z-nav: 30;
+
+  /* Size. --nav-height and --panel-width are added in #69 and #71. */
+  --touch-target: 44px;
+}

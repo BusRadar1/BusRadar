@@ -5,5 +5,5 @@
 
 .map {
   height: 100%;
-  background: rgb(242, 243, 240);
+  background: var(--color-bg);
 }

@@ -12,6 +12,29 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+## The panel
+
+Details and options open in one panel over the map: a bottom sheet on a phone, a card on the right from 768 px (ADR-006). Open it from anywhere with `PanelService`:
+
+```ts
+inject(PanelService).open({
+  title: 'Linia 123',
+  component: VehicleDetails,
+  inputs: { vehicleId: 145989 },
+});
+```
+
+Opening new content replaces the old one. `close()` closes the panel, and `content()` is `null` while it is closed.
+
+To see the panel without any feature using it, run `ng serve` and paste this in the browser console:
+
+```js
+ng.getComponent(document.querySelector('app-panel-host')).panel.open({
+  title: 'Test',
+  component: null,
+});
+```
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

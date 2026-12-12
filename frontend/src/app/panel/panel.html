@@ -1,5 +1,5 @@
 <header class="header">
-  <h2 id="panel-title" class="title">{{ title() }}</h2>
+  <h2 id="panel-title" class="title" tabindex="-1" cdkFocusInitial>{{ title() }}</h2>
   <button type="button" class="close" aria-label="Zamknij panel" (click)="closed.emit()">
     <!-- Lucide "x" icon, ISC licence -->
     <svg

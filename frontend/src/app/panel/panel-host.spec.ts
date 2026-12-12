@@ -1,3 +1,4 @@
+import { InteractivityChecker } from '@angular/cdk/a11y';
 import { Component, input } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { PanelHost } from './panel-host';
@@ -13,6 +14,8 @@ describe('PanelHost', () => {
   let panel: PanelService;
 
   beforeEach(() => {
+    // jsdom has no layout, so the CDK would treat every element as invisible and never focus it.
+    vi.spyOn(TestBed.inject(InteractivityChecker), 'isVisible').mockReturnValue(true);
     fixture = TestBed.createComponent(PanelHost);
     panel = TestBed.inject(PanelService);
   });
@@ -57,5 +60,28 @@ describe('PanelHost', () => {
 
     expect(panelElement()).toBeNull();
     expect(panel.content()).toBeNull();
+  });
+
+  it('should close with Escape, wherever the focus is', async () => {
+    await open();
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(panelElement()).toBeNull();
+  });
+
+  it('should take the focus when it opens and give it back when it closes', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+
+    await open();
+    expect(document.activeElement).toBe(panelElement()?.querySelector('h2'));
+
+    panel.close();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });

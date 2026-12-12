@@ -1,4 +1,4 @@
-/* Phone: a bottom sheet with two heights. The map stays visible above both. */
+/* Phone: a bottom sheet with two heights, mirrored in panel.ts. The map stays visible above. */
 :host {
   --panel-hidden: translateY(100%);
 
@@ -11,6 +11,8 @@
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
+  /* Cuts the content off while the sheet is dragged lower than its header. */
+  overflow: hidden;
 }
 
 :host(.expanded) {
@@ -28,6 +30,8 @@
   border: none;
   background: none;
   cursor: pointer;
+  /* The browser must not scroll or refresh the page while the sheet is dragged. */
+  touch-action: none;
 }
 
 .handle::before {
@@ -111,6 +115,11 @@
 @media (prefers-reduced-motion: no-preference) {
   :host {
     transition: height 200ms ease-out;
+  }
+
+  /* The sheet follows the finger without a delay. */
+  :host(.dragging) {
+    transition: none;
   }
 
   :host(.opening) {

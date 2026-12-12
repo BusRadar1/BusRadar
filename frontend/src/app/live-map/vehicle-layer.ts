@@ -10,7 +10,7 @@ import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
 const DOT_SIZE = 12;
 const LABEL_HEIGHT = 14;
 // Leaves room for the heading arrow, so that it does not touch the line number when it points north.
-const LABEL_GAP = 6;
+const LABEL_GAP = 8;
 const ICON_WIDTH = 44;
 
 export const VEHICLE_ICON = {

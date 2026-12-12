@@ -1,5 +1,6 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
+import { vehicleHeading } from '../vehicles/vehicle-heading';
 import { vehiclePopup } from '../vehicles/vehicle-popup';
 import { type VehicleStatus, vehicleStatus } from '../vehicles/vehicle-status';
 import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
@@ -8,13 +9,17 @@ import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
 // both together, because iconAnchor is calculated from them.
 const DOT_SIZE = 12;
 const LABEL_HEIGHT = 14;
-const LABEL_GAP = 2;
+// Leaves room for the heading arrow, so that it does not touch the line number when it points north.
+const LABEL_GAP = 8;
 const ICON_WIDTH = 44;
 
 export const VEHICLE_ICON = {
   className: 'vehicle-marker',
   lineClass: 'vehicle-marker__line',
   dotClass: 'vehicle-marker__dot',
+  arrowClass: 'vehicle-marker__arrow',
+  // The rotation of the arrow, read by vehicle-marker.css.
+  headingProperty: '--vehicle-heading',
   statusClassPrefix: 'vehicle-marker--',
   labelsHiddenClass: 'vehicle-labels-hidden',
   dotSize: DOT_SIZE,
@@ -42,7 +47,15 @@ export function statusClass(status: VehicleStatus): string {
   return `${VEHICLE_ICON.statusClassPrefix}${status}`;
 }
 
-function createIcon(line: string, status: VehicleStatus): L.DivIcon {
+// The arrow is always in the markup and only hidden when there is no heading, so that a vehicle that
+// starts or stops does not need new elements.
+function arrowHtml(heading: number | null): string {
+  const state =
+    heading === null ? 'hidden' : `style="${VEHICLE_ICON.headingProperty}: ${heading}deg"`;
+  return `<span class="${VEHICLE_ICON.arrowClass}" ${state}></span>`;
+}
+
+function createIcon(line: string, status: VehicleStatus, heading: number | null): L.DivIcon {
   return L.divIcon({
     className: `${VEHICLE_ICON.className} ${statusClass(status)}`,
     iconSize: VEHICLE_ICON.size,
@@ -50,7 +63,7 @@ function createIcon(line: string, status: VehicleStatus): L.DivIcon {
     popupAnchor: VEHICLE_ICON.popupAnchor,
     html:
       `<span class="${VEHICLE_ICON.lineClass}">${escapeHtml(line)}</span>` +
-      `<span class="${VEHICLE_ICON.dotClass}"></span>`,
+      `<span class="${VEHICLE_ICON.dotClass}">${arrowHtml(heading)}</span>`,
   });
 }
 
@@ -58,6 +71,7 @@ interface TrackedVehicle {
   readonly marker: L.Marker;
   line: string;
   status: VehicleStatus;
+  heading: number | null;
   vehicle: Vehicle;
 }
 
@@ -125,6 +139,10 @@ export class VehicleLayer {
       if (tracked.status !== status) {
         this.restyle(tracked, status);
       }
+      const heading = vehicleHeading(vehicle);
+      if (tracked.heading !== heading) {
+        this.turn(tracked, heading);
+      }
       // An open popup shows the new delay and age at once, instead of waiting to be reopened.
       if (tracked.marker.isPopupOpen()) {
         tracked.marker.getPopup()?.update();
@@ -150,14 +168,15 @@ export class VehicleLayer {
   }
 
   private add(vehicle: Vehicle, status: VehicleStatus): TrackedVehicle {
+    const heading = vehicleHeading(vehicle);
     const marker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: createIcon(vehicle.line, status),
+      icon: createIcon(vehicle.line, status, heading),
       // A click opens the popup. Keyboard focus stays off: 400 extra tab stops would make the rest
       // of the page unreachable by keyboard.
       interactive: true,
       keyboard: false,
     });
-    const tracked: TrackedVehicle = { marker, line: vehicle.line, status, vehicle };
+    const tracked: TrackedVehicle = { marker, line: vehicle.line, status, heading, vehicle };
     marker.bindPopup(() => vehiclePopup(tracked.vehicle, Date.now()));
     this.group.addLayer(marker);
     return tracked;
@@ -171,7 +190,7 @@ export class VehicleLayer {
       label.textContent = line;
       return;
     }
-    tracked.marker.setIcon(createIcon(line, tracked.status));
+    tracked.marker.setIcon(createIcon(line, tracked.status, tracked.heading));
   }
 
   private restyle(tracked: TrackedVehicle, status: VehicleStatus): void {
@@ -180,8 +199,24 @@ export class VehicleLayer {
       // Swapping the class keeps the element, for the same reason as in relabel.
       element.classList.replace(statusClass(tracked.status), statusClass(status));
     } else {
-      tracked.marker.setIcon(createIcon(tracked.line, status));
+      tracked.marker.setIcon(createIcon(tracked.line, status, tracked.heading));
     }
     tracked.status = status;
+  }
+
+  private turn(tracked: TrackedVehicle, heading: number | null): void {
+    tracked.heading = heading;
+    const arrow = tracked.marker
+      .getElement()
+      ?.querySelector<HTMLElement>(`.${VEHICLE_ICON.arrowClass}`);
+    if (!arrow) {
+      tracked.marker.setIcon(createIcon(tracked.line, tracked.status, heading));
+      return;
+    }
+    // Turning or hiding the arrow keeps the element, for the same reason as in relabel.
+    arrow.hidden = heading === null;
+    if (heading !== null) {
+      arrow.style.setProperty(VEHICLE_ICON.headingProperty, `${heading}deg`);
+    }
   }
 }

@@ -5,5 +5,7 @@
 
 .map {
   height: 100%;
+  /* Keeps Leaflet's z-index values (200-1000) inside the map, below the panel (ADR-006). */
+  isolation: isolate;
   background: var(--color-bg);
 }

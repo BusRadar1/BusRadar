@@ -273,6 +273,41 @@ describe('VehicleLayer', () => {
       expect(arrowOf(1).hidden).toBe(false);
       expect(rotationOf(1)).toBe('90deg');
     });
+
+    it('should turn the existing arrow on the next update', () => {
+      layer.update([vehicle({ vehicleId: 1, direction: 90 })]);
+      const marker = elementOf(1);
+      const arrow = arrowOf(1);
+
+      layer.update([vehicle({ vehicleId: 1, direction: 135 })]);
+
+      expect(rotationOf(1)).toBe('135deg');
+      expect(elementOf(1)).toBe(marker);
+      expect(arrowOf(1)).toBe(arrow);
+    });
+
+    it('should hide the arrow when the vehicle stops and show it when it moves again', () => {
+      layer.update([vehicle({ vehicleId: 1, direction: 90, speed: 20 })]);
+      const arrow = arrowOf(1);
+
+      layer.update([vehicle({ vehicleId: 1, direction: 90, speed: 0 })]);
+      expect(arrow.hidden).toBe(true);
+
+      layer.update([vehicle({ vehicleId: 1, direction: 180, speed: 20 })]);
+      expect(arrowOf(1)).toBe(arrow);
+      expect(arrow.hidden).toBe(false);
+      expect(rotationOf(1)).toBe('180deg');
+    });
+
+    it('should keep the arrow when the line and the delay change', () => {
+      layer.update([vehicle({ vehicleId: 1, direction: 90, line: '123', delaySeconds: 0 })]);
+
+      layer.update([vehicle({ vehicleId: 1, direction: 90, line: '8', delaySeconds: 400 })]);
+
+      expect(labelOf(1)).toBe('8');
+      expect(elementOf(1).classList).toContain(statusClass('very-late'));
+      expect(rotationOf(1)).toBe('90deg');
+    });
   });
 
   describe('position age', () => {

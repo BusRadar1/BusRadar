@@ -71,6 +71,7 @@ interface TrackedVehicle {
   readonly marker: L.Marker;
   line: string;
   status: VehicleStatus;
+  heading: number | null;
   vehicle: Vehicle;
 }
 
@@ -138,6 +139,10 @@ export class VehicleLayer {
       if (tracked.status !== status) {
         this.restyle(tracked, status);
       }
+      const heading = vehicleHeading(vehicle);
+      if (tracked.heading !== heading) {
+        this.turn(tracked, heading);
+      }
       // An open popup shows the new delay and age at once, instead of waiting to be reopened.
       if (tracked.marker.isPopupOpen()) {
         tracked.marker.getPopup()?.update();
@@ -163,14 +168,15 @@ export class VehicleLayer {
   }
 
   private add(vehicle: Vehicle, status: VehicleStatus): TrackedVehicle {
+    const heading = vehicleHeading(vehicle);
     const marker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: createIcon(vehicle.line, status, vehicleHeading(vehicle)),
+      icon: createIcon(vehicle.line, status, heading),
       // A click opens the popup. Keyboard focus stays off: 400 extra tab stops would make the rest
       // of the page unreachable by keyboard.
       interactive: true,
       keyboard: false,
     });
-    const tracked: TrackedVehicle = { marker, line: vehicle.line, status, vehicle };
+    const tracked: TrackedVehicle = { marker, line: vehicle.line, status, heading, vehicle };
     marker.bindPopup(() => vehiclePopup(tracked.vehicle, Date.now()));
     this.group.addLayer(marker);
     return tracked;
@@ -184,7 +190,7 @@ export class VehicleLayer {
       label.textContent = line;
       return;
     }
-    tracked.marker.setIcon(createIcon(line, tracked.status, vehicleHeading(tracked.vehicle)));
+    tracked.marker.setIcon(createIcon(line, tracked.status, tracked.heading));
   }
 
   private restyle(tracked: TrackedVehicle, status: VehicleStatus): void {
@@ -193,8 +199,24 @@ export class VehicleLayer {
       // Swapping the class keeps the element, for the same reason as in relabel.
       element.classList.replace(statusClass(tracked.status), statusClass(status));
     } else {
-      tracked.marker.setIcon(createIcon(tracked.line, status, vehicleHeading(tracked.vehicle)));
+      tracked.marker.setIcon(createIcon(tracked.line, status, tracked.heading));
     }
     tracked.status = status;
+  }
+
+  private turn(tracked: TrackedVehicle, heading: number | null): void {
+    tracked.heading = heading;
+    const arrow = tracked.marker
+      .getElement()
+      ?.querySelector<HTMLElement>(`.${VEHICLE_ICON.arrowClass}`);
+    if (!arrow) {
+      tracked.marker.setIcon(createIcon(tracked.line, tracked.status, heading));
+      return;
+    }
+    // Turning or hiding the arrow keeps the element, for the same reason as in relabel.
+    arrow.hidden = heading === null;
+    if (heading !== null) {
+      arrow.style.setProperty(VEHICLE_ICON.headingProperty, `${heading}deg`);
+    }
   }
 }

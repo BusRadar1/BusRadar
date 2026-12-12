@@ -54,6 +54,7 @@
   --z-panel: 20;
   --z-nav: 30;
 
-  /* Size. --nav-height and --panel-width are added in #69 and #71. */
+  /* Size. --nav-height is added in #69. */
   --touch-target: 44px;
+  --panel-width: 360px;
 }

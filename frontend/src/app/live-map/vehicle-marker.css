@@ -22,7 +22,7 @@
 
 .vehicle-marker__line {
   height: 14px;
-  margin-bottom: 2px;
+  margin-bottom: 6px;
   font: var(--font-weight-bold) var(--font-size-xs) / 14px var(--font-family);
   color: var(--color-text);
   white-space: nowrap;
@@ -34,12 +34,29 @@
 }
 
 .vehicle-marker__dot {
+  position: relative;
   box-sizing: border-box;
   width: 12px;
   height: 12px;
   border: 2px solid var(--color-surface);
   border-radius: 50%;
   background: var(--color-primary);
+}
+
+/*
+ * A triangle that starts in the centre of the dot, turns to the heading and then moves out to the
+ * edge of the dot. It sits inside the dot to take its colour and, being absolute, moves nothing.
+ */
+.vehicle-marker__arrow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 6px;
+  margin: -3px 0 0 -5px;
+  background: inherit;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: rotate(var(--vehicle-heading)) translateY(-9px);
 }
 
 /* Line numbers are hidden when the map is zoomed out */

@@ -77,6 +77,18 @@ describe('VehicleLayer', () => {
     return elementOf(vehicleId).querySelector(`.${VEHICLE_ICON.lineClass}`)?.textContent;
   }
 
+  function arrowOf(vehicleId: number): HTMLElement {
+    const arrow = elementOf(vehicleId).querySelector<HTMLElement>(`.${VEHICLE_ICON.arrowClass}`);
+    if (!arrow) {
+      throw new Error(`Vehicle ${vehicleId} has no arrow element`);
+    }
+    return arrow;
+  }
+
+  function rotationOf(vehicleId: number): string {
+    return arrowOf(vehicleId).style.getPropertyValue(VEHICLE_ICON.headingProperty).trim();
+  }
+
   it('should add one marker per vehicle', () => {
     layer.update(fleet());
 
@@ -222,6 +234,44 @@ describe('VehicleLayer', () => {
 
       expect(labelOf(1)).toBe('8');
       expect(elementOf(1).classList).toContain(statusClass('late'));
+    });
+  });
+
+  describe('heading arrow', () => {
+    it.each([0, 45, 270])('should rotate the arrow to a direction of %i degrees', (direction) => {
+      layer.update([vehicle({ vehicleId: 1, direction })]);
+
+      expect(arrowOf(1).hidden).toBe(false);
+      expect(rotationOf(1)).toBe(`${direction}deg`);
+    });
+
+    it('should rotate only the arrow, not the line number or the dot', () => {
+      layer.update([vehicle({ vehicleId: 1, direction: 90 })]);
+
+      const rotated = elementOf(1).querySelectorAll('[style]');
+      expect(Array.from(rotated)).toEqual([arrowOf(1)]);
+    });
+
+    it('should show no arrow when the vehicle is not moving', () => {
+      layer.update([vehicle({ vehicleId: 1, speed: 0 })]);
+
+      expect(arrowOf(1).hidden).toBe(true);
+    });
+
+    it('should show no arrow when the direction is missing', () => {
+      layer.update([vehicle({ vehicleId: 1, direction: undefined })]);
+
+      expect(arrowOf(1).hidden).toBe(true);
+    });
+
+    it('should keep the arrow of a stale vehicle', () => {
+      const readAt = new Date(NOW - 3 * 60 * 1000).toISOString();
+
+      layer.update([vehicle({ vehicleId: 1, direction: 90, readAt })]);
+
+      expect(elementOf(1).classList).toContain(statusClass('stale'));
+      expect(arrowOf(1).hidden).toBe(false);
+      expect(rotationOf(1)).toBe('90deg');
     });
   });
 

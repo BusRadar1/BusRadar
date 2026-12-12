@@ -71,6 +71,22 @@ describe('PanelHost', () => {
     expect(panelElement()).toBeNull();
   });
 
+  it('should open low and change its height with the handle', async () => {
+    await open();
+    const handle = panelElement()?.querySelector<HTMLButtonElement>('.handle');
+    expect(panelElement()?.classList).not.toContain('expanded');
+    expect(handle?.getAttribute('aria-label')).toBe('Rozwiń panel');
+
+    handle?.click();
+    await fixture.whenStable();
+    expect(panelElement()?.classList).toContain('expanded');
+    expect(handle?.getAttribute('aria-label')).toBe('Zwiń panel');
+
+    handle?.click();
+    await fixture.whenStable();
+    expect(panelElement()?.classList).not.toContain('expanded');
+  });
+
   it('should take the focus when it opens and give it back when it closes', async () => {
     const opener = document.createElement('button');
     document.body.append(opener);

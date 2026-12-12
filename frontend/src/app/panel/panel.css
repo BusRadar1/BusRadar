@@ -1,21 +1,52 @@
+/* Phone: a bottom sheet with two heights. The map stays visible above both. */
 :host {
+  --panel-hidden: translateY(100%);
+
   position: fixed;
-  inset: var(--space-4) var(--space-4) auto auto;
+  inset: auto 0 0;
   z-index: var(--z-panel);
   display: flex;
   flex-direction: column;
-  width: min(var(--panel-width), calc(100% - 2 * var(--space-4)));
-  max-height: calc(100% - 2 * var(--space-4));
-  border-radius: var(--radius-lg);
+  height: 36dvh;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
 }
 
+:host(.expanded) {
+  height: 85dvh;
+}
+
+/* Reaches under the header, so the whole top of the sheet works as the handle. */
+.handle {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  height: calc(var(--space-6) + var(--touch-target));
+  margin-bottom: calc(-1 * var(--touch-target));
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.handle::before {
+  content: '';
+  width: 40px;
+  height: 4px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
 .header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  padding: 0 var(--space-2) var(--space-2) var(--space-4);
+  /* Lets touches through to the handle below; the close button takes its own. */
+  pointer-events: none;
 }
 
 .title {
@@ -38,6 +69,7 @@
   border-radius: var(--radius-full);
   background: none;
   color: var(--color-text-muted);
+  pointer-events: auto;
   cursor: pointer;
 }
 
@@ -47,7 +79,51 @@
 
 .content {
   min-height: 0;
-  padding: 0 var(--space-4) var(--space-4);
+  padding: 0 var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Desktop: a card over the right side of the map, as tall as its content. */
+@media (min-width: 768px) {
+  :host,
+  :host(.expanded) {
+    --panel-hidden: translateX(calc(100% + var(--space-4)));
+
+    inset: var(--space-4) var(--space-4) auto auto;
+    width: var(--panel-width);
+    height: auto;
+    max-height: calc(100% - 2 * var(--space-4));
+    border-radius: var(--radius-lg);
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .header {
+    padding-top: var(--space-2);
+    pointer-events: auto;
+  }
+}
+
+/* PanelHost adds these classes while the panel appears and disappears. */
+@media (prefers-reduced-motion: no-preference) {
+  :host {
+    transition: height 200ms ease-out;
+  }
+
+  :host(.opening) {
+    animation: slide-in 200ms ease-out;
+  }
+
+  :host(.closing) {
+    animation: slide-in 150ms ease-in reverse forwards;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: var(--panel-hidden);
+  }
 }

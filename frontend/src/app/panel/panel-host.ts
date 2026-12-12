@@ -9,7 +9,12 @@ import { PanelService } from './panel-service';
   imports: [NgComponentOutlet, Panel],
   template: `
     @if (panel.content(); as content) {
-      <app-panel [title]="content.title" (closed)="panel.close()">
+      <app-panel
+        animate.enter="opening"
+        animate.leave="closing"
+        [title]="content.title"
+        (closed)="panel.close()"
+      >
         <ng-container *ngComponentOutlet="content.component; inputs: content.inputs" />
       </app-panel>
     }

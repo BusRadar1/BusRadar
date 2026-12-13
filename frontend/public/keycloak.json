@@ -1,0 +1,5 @@
+{
+  "auth-server-url": "http://localhost:8081",
+  "realm": "busradar",
+  "resource": "busradar-frontend"
+}

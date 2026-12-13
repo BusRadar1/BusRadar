@@ -2,7 +2,7 @@
 *.class
 *.ctxt
 .mtj.tmp/
-
+*.pem
 # Archives. The Gradle wrapper jar must stay in the repository.
 *.jar
 *.war

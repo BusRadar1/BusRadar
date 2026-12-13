@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { AuthService } from './auth.service';
 import { LiveMap } from './live-map/live-map';
 
 @Component({
@@ -7,4 +8,10 @@ import { LiveMap } from './live-map/live-map';
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {}
+export class App implements OnInit {
+  protected readonly auth = inject(AuthService);
+
+  ngOnInit(): void {
+    void this.auth.initialize();
+  }
+}

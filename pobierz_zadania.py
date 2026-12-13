@@ -21,7 +21,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 OWNER, NAME = "BusRadar1", "BusRadar"
 OUT = Path(__file__).with_name("zadania_github.xlsx")
-SPENT_FIELD = "Spent time (h)"  # nazwa pola typu Number na tablicy projektu
+SPENT_FIELD = "Work time (h)"  # nazwa pola typu Number na tablicy projektu
 STATUS_FIELD = "Status"          # kolumny tablicy
 TEAM = ["jakub-jurkian", "Kackor11", "TomaszDylik", "HolySsquirrell"]
 

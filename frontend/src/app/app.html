@@ -1,1 +1,11 @@
 <app-live-map />
+<div class="auth-controls">
+  @if (auth.authenticated()) {
+    <button type="button" (click)="auth.logout()">Wyloguj</button>
+  } @else {
+    <button type="button" [disabled]="!auth.initialized()" (click)="auth.login()">Zaloguj</button>
+  }
+  @if (auth.error()) {
+    <p role="status">{{ auth.error() }}</p>
+  }
+</div>

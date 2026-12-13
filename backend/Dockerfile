@@ -1,16 +1,20 @@
 # Build the selected service using Java 25 and the Gradle Wrapper.
 FROM eclipse-temurin:25-jdk AS build
 
-WORKDIR /workspace
-COPY . .
-
-ARG MODULE
-
-# Normalize Windows line endings, build the executable Spring Boot JAR,
-# and copy it to a fixed path for the runtime stage.
+# Reuse the Gradle distribution across services and source changes.
+WORKDIR /opt/gradle-wrapper
+COPY gradlew ./
+COPY gradle/wrapper/ gradle/wrapper/
 RUN sed -i 's/\r$//' gradlew \
     && chmod +x gradlew \
-    && ./gradlew --no-daemon ":services:${MODULE}:bootJar" \
+    && ./gradlew --no-daemon --version
+
+WORKDIR /workspace
+COPY . .
+ARG MODULE
+
+# Build the executable Spring Boot JAR and copy it to a fixed path.
+RUN /opt/gradle-wrapper/gradlew --no-daemon ":services:${MODULE}:bootJar" \
     && mkdir /output \
     && find "services/${MODULE}/build/libs" \
        -name '*.jar' ! -name '*-plain.jar' \

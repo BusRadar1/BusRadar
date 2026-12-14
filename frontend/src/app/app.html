@@ -1,2 +1,7 @@
-<app-live-map />
+<app-live-map class="shell__map" [attr.inert]="viewOpen() ? '' : null" />
+
+<main class="shell__view" [class.shell__view--open]="viewOpen()">
+  <router-outlet (activate)="viewOpen.set(true)" (deactivate)="viewOpen.set(false)" />
+</main>
+
 <app-panel-host />

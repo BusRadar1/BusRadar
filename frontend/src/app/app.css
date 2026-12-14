@@ -33,4 +33,30 @@
 
 .auth-controls p {
   max-width: min(18rem, 70vw);
+:host {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* isolation keeps Leaflet's own z-index values (200-1000) inside the map. */
+.shell__map {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.shell__view {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-view);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--color-bg);
+}
+
+.shell__view--open {
+  display: block;
 }

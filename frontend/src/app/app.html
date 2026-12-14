@@ -1,15 +1,17 @@
-<app-live-map />
-<div class="auth-controls">
-  @if (auth.authenticated()) {
-    <button type="button" (click)="auth.logout()">Wyloguj</button>
-  } @else {
-    <button type="button" [disabled]="!auth.initialized()" (click)="auth.login()">Zaloguj</button>
-  }
-  @if (auth.error()) {
-    <p role="status">{{ auth.error() }}</p>
-  }
-</div>
 <app-live-map class="shell__map" [attr.inert]="viewOpen() ? '' : null" />
+
+@if (!viewOpen()) {
+  <div class="auth-controls">
+    @if (auth.authenticated()) {
+      <button type="button" (click)="auth.logout()">Wyloguj</button>
+    } @else {
+      <button type="button" [disabled]="!auth.initialized()" (click)="auth.login()">Zaloguj</button>
+    }
+    @if (auth.error()) {
+      <p role="status">{{ auth.error() }}</p>
+    }
+  </div>
+}
 
 <main class="shell__view" [class.shell__view--open]="viewOpen()">
   <router-outlet (activate)="viewOpen.set(true)" (deactivate)="viewOpen.set(false)" />

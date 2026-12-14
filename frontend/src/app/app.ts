@@ -1,7 +1,6 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { AuthService } from './auth.service';
-import { Component, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { AuthService } from './auth.service';
 import { LiveMap } from './live-map/live-map';
 import { PanelHost } from './panel/panel-host';
 
@@ -12,11 +11,10 @@ import { PanelHost } from './panel/panel-host';
   templateUrl: './app.html',
 })
 export class App implements OnInit {
+  protected readonly viewOpen = signal(false);
   protected readonly auth = inject(AuthService);
 
   ngOnInit(): void {
     void this.auth.initialize();
   }
-export class App {
-  protected readonly viewOpen = signal(false);
 }

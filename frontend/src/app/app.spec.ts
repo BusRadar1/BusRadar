@@ -1,12 +1,4 @@
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import * as L from 'leaflet';
-import { EMPTY } from 'rxjs';
-import { App } from './app';
-import { AuthService } from './auth.service';
-import { CLEAN_LAYER_FACTORY } from './live-map/base-layers';
-import { VehiclesApi } from './vehicles/vehicles-api';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -14,6 +6,7 @@ import * as L from 'leaflet';
 import { EMPTY } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AuthService } from './auth.service';
 import { CLEAN_LAYER_FACTORY } from './live-map/base-layers';
 import { LiveMap } from './live-map/live-map';
 import { VehiclesApi } from './vehicles/vehicles-api';
@@ -50,12 +43,6 @@ describe('App', () => {
     await fixture.whenStable();
   });
 
-  it('should render the live map and sign-in button for a guest', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-live-map')).toBeTruthy();
-    expect(compiled.querySelector('.auth-controls button')?.textContent).toBe('Zaloguj');
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -69,8 +56,10 @@ describe('App', () => {
     await fixture.whenStable();
   }
 
-  it('should show only the map on the empty path', () => {
+  it('should show a single map and the guest sign-in button on the empty path', () => {
+    expect(element().querySelectorAll('app-live-map')).toHaveLength(1);
     expect(element().querySelector('app-live-map .leaflet-container')).toBeTruthy();
+    expect(element().querySelector('.auth-controls button')?.textContent).toBe('Zaloguj');
     expect(element().querySelector('.test-view')).toBeNull();
     expect(element().querySelector('app-live-map')?.hasAttribute('inert')).toBe(false);
   });
@@ -87,6 +76,7 @@ describe('App', () => {
     await navigate('/test-view');
 
     expect(element().querySelector('.shell__view .test-view')).toBeTruthy();
+    expect(element().querySelector('.auth-controls')).toBeNull();
     expect(element().querySelector('app-live-map')?.hasAttribute('inert')).toBe(true);
     expect(leafletMap()).toBe(map);
   });

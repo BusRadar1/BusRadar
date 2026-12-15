@@ -64,6 +64,14 @@ describe('App', () => {
     expect(element().querySelector('app-live-map')?.hasAttribute('inert')).toBe(false);
   });
 
+  it('should keep one navigation bar over the map and over an open view', async () => {
+    expect(element().querySelectorAll('app-nav-bar')).toHaveLength(1);
+
+    await navigate('/test-view');
+
+    expect(element().querySelectorAll('app-nav-bar')).toHaveLength(1);
+  });
+
   it('should redirect an unknown path to the map', async () => {
     await navigate('/no-such-page');
 

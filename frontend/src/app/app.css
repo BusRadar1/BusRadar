@@ -19,6 +19,8 @@
   z-index: var(--z-view);
   overflow-x: hidden;
   overflow-y: auto;
+  /* The navigation bar floats above the view: its content must not end up underneath it. */
+  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
   background: var(--color-bg);
 }
 
@@ -29,7 +31,8 @@
 .auth-controls {
   position: absolute;
   z-index: 1;
-  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  /* Above the bottom bar on a phone; the bar moves to the top on desktop, see below. */
+  bottom: calc(var(--nav-height) + max(var(--space-3), env(safe-area-inset-bottom)));
   left: max(var(--space-3), env(safe-area-inset-left));
   display: grid;
   justify-items: start;
@@ -61,4 +64,16 @@
 
 .auth-controls p {
   max-width: min(18rem, 70vw);
+}
+
+/* Desktop: the navigation bar moves to the top, so the space it takes moves with it. */
+@media (min-width: 768px) {
+  .shell__view {
+    padding-top: var(--nav-height);
+    padding-bottom: 0;
+  }
+
+  .auth-controls {
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
 }

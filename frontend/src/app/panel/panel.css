@@ -3,7 +3,8 @@
   --panel-hidden: translateY(100%);
 
   position: fixed;
-  inset: auto 0 0;
+  /* Rests on the bottom bar (ADR-006), which already covers the safe area. */
+  inset: auto 0 calc(var(--nav-height) + env(safe-area-inset-bottom));
   z-index: var(--z-panel);
   display: flex;
   flex-direction: column;
@@ -83,7 +84,7 @@
 
 .content {
   min-height: 0;
-  padding: 0 var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  padding: 0 var(--space-4) var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -94,10 +95,11 @@
   :host(.expanded) {
     --panel-hidden: translateX(calc(100% + var(--space-4)));
 
-    inset: var(--space-4) var(--space-4) auto auto;
+    /* Below the top bar, which takes --nav-height on desktop. */
+    inset: calc(var(--nav-height) + var(--space-4)) var(--space-4) auto auto;
     width: var(--panel-width);
     height: auto;
-    max-height: calc(100% - 2 * var(--space-4));
+    max-height: calc(100% - var(--nav-height) - 2 * var(--space-4));
     border-radius: var(--radius-lg);
   }
 

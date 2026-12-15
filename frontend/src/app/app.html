@@ -1,3 +1,6 @@
+<!-- First in the DOM so the keyboard reaches navigation before the map and its controls. -->
+<app-nav-bar />
+
 <app-live-map class="shell__map" [attr.inert]="viewOpen() ? '' : null" />
 
 @if (!viewOpen()) {

@@ -60,3 +60,35 @@
   stroke-opacity: 0.4;
   stroke-width: 1;
 }
+
+/* The filter button sits under the zoom control, in the same bar style as the location button. */
+.line-filter-control__button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.line-filter-control__button:hover {
+  background-color: var(--color-bg);
+}
+
+/* How many lines are selected, so the filter is visible with the panel closed. */
+.line-filter-control__count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font: var(--font-weight-bold) var(--font-size-xs) / 18px var(--font-family);
+}

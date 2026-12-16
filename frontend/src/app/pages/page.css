@@ -1,0 +1,26 @@
+/*
+ * Shared by the placeholder views. They show the same thing today but will grow apart, so each
+ * keeps its own component and only the layout is common.
+ */
+:host {
+  display: block;
+  padding: var(--space-6) var(--space-4);
+}
+
+.page {
+  /* Keeps the text readable on a wide screen; on a 375px phone the padding alone decides. */
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+p {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}

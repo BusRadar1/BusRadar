@@ -1,0 +1,24 @@
+<nav class="bar" aria-label="Nawigacja główna">
+  <!-- Shown only on desktop, where the bar is at the top and has room for it. -->
+  <span class="brand" aria-hidden="true">BusRadar</span>
+
+  <ul class="items">
+    @for (item of items; track item.path) {
+      <li class="slot">
+        <a
+          class="item"
+          [routerLink]="item.path"
+          routerLinkActive="item--active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          <app-icon class="icon" [name]="item.icon" />
+          <span>{{ item.label }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+
+  <!-- Reserved for the account entry. Empty until login (#83) moves into the bar. -->
+  <div class="account"></div>
+</nav>

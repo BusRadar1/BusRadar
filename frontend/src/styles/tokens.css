@@ -54,7 +54,8 @@
   --z-panel: 20;
   --z-nav: 30;
 
-  /* Size. --nav-height is added in #69. */
+  /* Size. The navigation bar is --nav-height tall plus the safe area on a phone. */
   --touch-target: 44px;
+  --nav-height: 56px;
   --panel-width: 360px;
 }

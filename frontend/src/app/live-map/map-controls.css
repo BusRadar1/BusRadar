@@ -61,6 +61,25 @@
   stroke-width: 1;
 }
 
+/*
+ * The navigation bar floats over the map (ADR-006). Leaflet places its controls and the
+ * attribution against the edges of the map container, which reaches under the bar, so the
+ * corners move out from under it: the bottom ones on a phone, the top ones on desktop.
+ */
+.leaflet-bottom {
+  margin-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .leaflet-bottom {
+    margin-bottom: 0;
+  }
+
+  .leaflet-top {
+    margin-top: var(--nav-height);
+  }
+}
+
 /* The filter button sits under the zoom control, in the same bar style as the location button. */
 .line-filter-control__button {
   position: relative;

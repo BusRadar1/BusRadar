@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { type IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { Icon, IconName } from '../icon/icon';
 
 interface NavItem {
@@ -32,4 +32,15 @@ const ITEMS: readonly NavItem[] = [
 })
 export class NavBar {
   protected readonly items = ITEMS;
+
+  /**
+   * What makes an item the current page: the path alone. `exact: true` would compare the whole
+   * URL, so the line filter in `?lines=8` would take the highlight off Mapa.
+   */
+  protected readonly activeOptions: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
 }

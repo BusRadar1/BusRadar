@@ -10,7 +10,8 @@
           [routerLink]="item.path"
           routerLinkActive="item--active"
           ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: true }"
+          [routerLinkActiveOptions]="activeOptions"
+          queryParamsHandling="preserve"
         >
           <app-icon class="icon" [name]="item.icon" />
           <span>{{ item.label }}</span>

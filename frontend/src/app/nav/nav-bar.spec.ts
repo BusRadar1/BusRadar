@@ -75,6 +75,22 @@ describe('NavBar', () => {
     expect(links()[0].getAttribute('aria-current')).toBeNull();
   });
 
+  it('should keep the map current while the line filter is in the URL', async () => {
+    await navigate('/?lines=8,122');
+
+    // The highlight follows the path; a query parameter is not another page.
+    expect(activeLabel()).toBe('Mapa');
+  });
+
+  it('should carry the line filter over to the view the user opens', async () => {
+    await navigate('/?lines=8,122');
+
+    links()[1].click();
+    await fixture.whenStable();
+
+    expect(router.url).toBe('/stats?lines=8,122');
+  });
+
   it('should name the bar for screen readers and keep the account place empty', () => {
     const bar = fixture.nativeElement.querySelector('nav');
 

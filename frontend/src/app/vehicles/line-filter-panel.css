@@ -49,6 +49,9 @@
 
 /* A line is a chip: the whole chip is the touch target, the checkbox inside it only carries state. */
 .line {
+  /* Holds the checkbox below inside the chip. Without it the input is placed against the panel,
+     and focusing a chip far down the list scrolls the panel away from its content. */
+  position: relative;
   display: grid;
   place-items: center;
   min-width: var(--touch-target);

@@ -1,0 +1,39 @@
+<input
+  type="search"
+  class="search"
+  [attr.aria-label]="text.search"
+  [placeholder]="text.search"
+  [value]="search()"
+  (input)="onSearch($event)"
+/>
+
+@if (store.count() > 0) {
+  <button type="button" class="clear" (click)="store.clear()">
+    {{ text.clear }} ({{ store.count() }})
+  </button>
+}
+
+@for (group of groups(); track group.label) {
+  <section class="group">
+    <h3 class="group__title">{{ group.label }}</h3>
+    <ul class="lines">
+      @for (line of group.lines; track line) {
+        <li>
+          <!-- The checkbox is hidden visually but still does the work: it carries the state for
+               screen readers and gives the label its keyboard behaviour. -->
+          <label class="line" [class.line--selected]="store.isSelected(line)">
+            <input
+              type="checkbox"
+              class="line__input"
+              [checked]="store.isSelected(line)"
+              (change)="store.toggle(line)"
+            />
+            <span>{{ line }}</span>
+          </label>
+        </li>
+      }
+    </ul>
+  </section>
+} @empty {
+  <p class="note">{{ noMatch() ? text.noMatch : text.empty }}</p>
+}

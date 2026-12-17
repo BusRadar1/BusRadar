@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import * as L from 'leaflet';
 import { EMPTY, Observable, Subject } from 'rxjs';
+import { PanelService } from '../panel/panel-service';
+import { LINE_FILTER_TEXT } from '../vehicles/line-filter-panel';
+import { LineFilterStore } from '../vehicles/line-filter-store';
 import type { Vehicle } from '../vehicles/vehicle';
 import { VehiclesApi } from '../vehicles/vehicles-api';
 import { CLEAN_LAYER_FACTORY, type CleanLayerFactory } from './base-layers';
+import { LINE_FILTER_CONTROL } from './line-filter-control';
 import { LiveMap } from './live-map';
 import { BASE_MAPS, MAP_ZOOM, TRICITY_BOUNDS } from './map-config';
 import { VEHICLE_ICON } from './vehicle-layer';
@@ -31,6 +36,8 @@ describe('LiveMap', () => {
     TestBed.configureTestingModule({
       imports: [LiveMap],
       providers: [
+        // The line filter lives in the URL, so the map needs a router even when nothing navigates.
+        provideRouter([{ path: '**', children: [] }]),
         { provide: CLEAN_LAYER_FACTORY, useValue: factory },
         { provide: VehiclesApi, useValue: { getVehicles: () => vehicles } },
       ],
@@ -135,6 +142,7 @@ describe('LiveMap', () => {
       TestBed.configureTestingModule({
         imports: [LiveMap],
         providers: [
+          provideRouter([{ path: '**', children: [] }]),
           { provide: CLEAN_LAYER_FACTORY, useValue: () => pending },
           { provide: VehiclesApi, useValue: { getVehicles: () => EMPTY } },
         ],
@@ -231,6 +239,114 @@ describe('LiveMap', () => {
       fixture.destroy();
 
       expect(vehicles.observed).toBe(false);
+    });
+  });
+  describe('with the line filter', () => {
+    const clean = L.layerGroup();
+    const fleet = [
+      vehicle({ vehicleId: 1, line: '123' }),
+      vehicle({ vehicleId: 2, line: '8' }),
+      vehicle({ vehicleId: 3, line: '8' }),
+    ];
+    let vehicles: Subject<Vehicle[]>;
+    let fixture: ComponentFixture<LiveMap>;
+    let element: HTMLElement;
+    let store: LineFilterStore;
+    let panel: PanelService;
+
+    beforeEach(async () => {
+      vehicles = new Subject<Vehicle[]>();
+      ({ fixture, element } = await createMap(
+        () => Promise.resolve(clean),
+        vehicles.asObservable(),
+      ));
+      await TestBed.inject(Router).navigateByUrl('/');
+      store = TestBed.inject(LineFilterStore);
+      panel = TestBed.inject(PanelService);
+    });
+
+    function shownLines(): string[] {
+      return Array.from(element.querySelectorAll(`.${VEHICLE_ICON.lineClass}`))
+        .map((line) => line.textContent ?? '')
+        .sort();
+    }
+
+    function button(): HTMLButtonElement {
+      return element.querySelector<HTMLButtonElement>(`.${LINE_FILTER_CONTROL.buttonClass}`)!;
+    }
+
+    function badge(): HTMLElement {
+      return element.querySelector<HTMLElement>(`.${LINE_FILTER_CONTROL.countClass}`)!;
+    }
+
+    it('should offer the lines of the latest response, trams and buses apart', () => {
+      vehicles.next(fleet);
+
+      expect(store.groups()).toEqual({ trams: ['8'], buses: ['123'] });
+    });
+
+    it('should not offer a line whose vehicles are too old to be on the map', () => {
+      // POSITION_AGE_LIMITS_MS.expired is 5 minutes; the tracking service keeps reporting the last
+      // position of a vehicle that has finished for the day.
+      const parked = vehicle({
+        vehicleId: 4,
+        line: '255',
+        readAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      });
+
+      vehicles.next([...fleet, parked]);
+
+      expect(store.groups()).toEqual({ trams: ['8'], buses: ['123'] });
+      expect(shownLines()).toEqual(['123', '8', '8']);
+    });
+
+    it('should open the line filter in the panel', () => {
+      button().click();
+
+      expect(panel.content()?.title).toBe(LINE_FILTER_TEXT.title);
+    });
+
+    it('should take the markers of the other lines off the map, without waiting for a response', async () => {
+      vehicles.next(fleet);
+
+      store.toggle('8');
+      await fixture.whenStable();
+
+      expect(shownLines()).toEqual(['8', '8']);
+    });
+
+    it('should bring the markers back when the filter is cleared', async () => {
+      vehicles.next(fleet);
+      store.toggle('8');
+      await fixture.whenStable();
+
+      store.clear();
+      await fixture.whenStable();
+
+      expect(shownLines()).toEqual(['123', '8', '8']);
+    });
+
+    it('should show on the button how many lines are selected', async () => {
+      expect(badge().hidden).toBe(true);
+
+      store.toggle('8');
+      store.toggle('123');
+      await fixture.whenStable();
+
+      expect(badge().hidden).toBe(false);
+      expect(badge().textContent).toBe('2');
+      expect(button().getAttribute('aria-label')).toContain('2');
+    });
+
+    it('should open already filtered when the URL names lines', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?lines=8');
+
+      vehicles.next(fleet);
+      // The markers are filtered as the response arrives; the badge follows on the next render.
+      await fixture.whenStable();
+
+      expect(shownLines()).toEqual(['8', '8']);
+      expect(badge().textContent).toBe('1');
     });
   });
 });

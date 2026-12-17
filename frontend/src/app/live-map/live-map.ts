@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   OnDestroy,
@@ -10,9 +11,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import * as L from 'leaflet';
+import { PanelService } from '../panel/panel-service';
+import { filterVehicles } from '../vehicles/line-filter';
+import { LINE_FILTER_TEXT, LineFilterPanel } from '../vehicles/line-filter-panel';
+import { LineFilterStore } from '../vehicles/line-filter-store';
+import type { Vehicle } from '../vehicles/vehicle';
+import { vehicleStatus } from '../vehicles/vehicle-status';
 import { VehiclesApi } from '../vehicles/vehicles-api';
 import { pollVehicles } from '../vehicles/vehicles-poll';
 import { CLEAN_LAYER_FACTORY, createOsmLayer } from './base-layers';
+import { LineFilterControl } from './line-filter-control';
 import { BASE_MAPS, MAP_ZOOM, TRICITY_BOUNDS, TRICITY_CENTER } from './map-config';
 import { UserLocation } from './user-location';
 import { VehicleLayer } from './vehicle-layer';
@@ -28,9 +36,26 @@ export class LiveMap implements AfterViewInit, OnDestroy {
   private readonly pendingTasks = inject(PendingTasks);
   private readonly vehiclesApi = inject(VehiclesApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly panel = inject(PanelService);
+  private readonly lineFilter = inject(LineFilterStore);
   private readonly vehicles = new VehicleLayer();
   private readonly userLocation = new UserLocation();
+  private readonly filterControl = new LineFilterControl(() => this.openLineFilter());
+  /** The latest poll, kept so that a change of the filter can be applied without waiting for one. */
+  private latest: readonly Vehicle[] = [];
   private map?: L.Map;
+
+  constructor() {
+    effect(() => {
+      const selected = this.lineFilter.selected();
+      this.filterControl.setCount(selected.length);
+      if (this.map) {
+        // The layer drops every marker that is not in the list it is given, so the vehicles of a
+        // line that just left the filter leave the map at once instead of after the next poll.
+        this.vehicles.update(filterVehicles(this.latest, selected));
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
     const map = L.map(this.container().nativeElement, {
@@ -45,18 +70,37 @@ export class LiveMap implements AfterViewInit, OnDestroy {
     // visible and untouched when the base map is switched in the layer control.
     this.vehicles.addTo(map);
     this.userLocation.addTo(map);
+    this.filterControl.addTo(map);
+    this.filterControl.setCount(this.lineFilter.selected().length);
     void this.pendingTasks.run(() => this.addBaseLayers(map));
 
     pollVehicles(this.vehiclesApi)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((vehicles) => this.vehicles.update(vehicles));
+      .subscribe((vehicles) => this.show(vehicles));
   }
 
   ngOnDestroy(): void {
+    this.filterControl.remove();
     this.vehicles.remove();
     this.userLocation.remove();
     this.map?.remove();
     this.map = undefined;
+  }
+
+  private show(vehicles: readonly Vehicle[]): void {
+    const now = Date.now();
+    // A vehicle whose last position is too old never reaches the map, so its line must not reach
+    // the filter either: the tracking service keeps reporting a fleet that has finished for the day.
+    const onMap = vehicles.filter((vehicle) => vehicleStatus(vehicle, now) !== 'expired');
+
+    this.latest = onMap;
+    // The filter offers the lines that are out there right now, which only the poll knows.
+    this.lineFilter.setVehiclesOnMap(onMap);
+    this.vehicles.update(filterVehicles(onMap, this.lineFilter.selected()), now);
+  }
+
+  private openLineFilter(): void {
+    this.panel.open({ title: LINE_FILTER_TEXT.title, component: LineFilterPanel });
   }
 
   // The clean map is the default. The standard OpenStreetMap map is the second choice in the

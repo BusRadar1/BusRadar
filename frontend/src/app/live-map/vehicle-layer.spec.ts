@@ -423,10 +423,10 @@ describe('VehicleLayer', () => {
 
       expect(layer.markerFor(1)?.isPopupOpen()).toBe(true);
       expect(popupElement()?.textContent).toContain('123 → Brama Wyżynna');
-      expect(popupElement()?.textContent).toContain('Delay: +4 min');
-      expect(popupElement()?.textContent).toContain('Vehicle: 2810');
+      expect(popupElement()?.textContent).toContain('Opóźnienie: +4 min');
+      expect(popupElement()?.textContent).toContain('Pojazd: 2810');
       // The default vehicle was read 10 s before NOW.
-      expect(popupElement()?.textContent).toContain('updated 10 s ago');
+      expect(popupElement()?.textContent).toContain('zaktualizowano 10 s temu');
     });
 
     it('should not build a popup before a click', () => {
@@ -445,8 +445,8 @@ describe('VehicleLayer', () => {
         vehicle({ vehicleId: 1, delaySeconds: 400, readAt: new Date(NOW + 15_000).toISOString() }),
       ]);
 
-      expect(popupElement()?.textContent).toContain('Delay: +7 min');
-      expect(popupElement()?.textContent).toContain('updated 5 s ago');
+      expect(popupElement()?.textContent).toContain('Opóźnienie: +7 min');
+      expect(popupElement()?.textContent).toContain('zaktualizowano 5 s temu');
     });
 
     it('should close the popup when its vehicle leaves the map', () => {

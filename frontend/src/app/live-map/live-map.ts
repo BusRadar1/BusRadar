@@ -15,7 +15,9 @@ import { PanelService } from '../panel/panel-service';
 import { filterVehicles } from '../vehicles/line-filter';
 import { LINE_FILTER_TEXT, LineFilterPanel } from '../vehicles/line-filter-panel';
 import { LineFilterStore } from '../vehicles/line-filter-store';
+import { SelectedVehicleStore } from '../vehicles/selected-vehicle-store';
 import type { Vehicle } from '../vehicles/vehicle';
+import { VEHICLE_DETAILS_TEXT, VehicleDetailsPanel } from '../vehicles/vehicle-details-panel';
 import { vehicleStatus } from '../vehicles/vehicle-status';
 import { VehiclesApi } from '../vehicles/vehicles-api';
 import { pollVehicles } from '../vehicles/vehicles-poll';
@@ -38,7 +40,8 @@ export class LiveMap implements AfterViewInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly panel = inject(PanelService);
   private readonly lineFilter = inject(LineFilterStore);
-  private readonly vehicles = new VehicleLayer();
+  private readonly selectedVehicle = inject(SelectedVehicleStore);
+  private readonly vehicles = new VehicleLayer((vehicle) => this.openDetails(vehicle));
   private readonly userLocation = new UserLocation();
   private readonly filterControl = new LineFilterControl(() => this.openLineFilter());
   /** The latest poll, kept so that a change of the filter can be applied without waiting for one. */
@@ -53,6 +56,13 @@ export class LiveMap implements AfterViewInit, OnDestroy {
         // The layer drops every marker that is not in the list it is given, so the vehicles of a
         // line that just left the filter leave the map at once instead of after the next poll.
         this.vehicles.update(filterVehicles(this.latest, selected));
+      }
+    });
+    effect(() => this.vehicles.setSelected(this.selectedVehicle.vehicleId()));
+    effect(() => {
+      // Closing the panel or opening something else in it ends the selection.
+      if (this.panel.content()?.component !== VehicleDetailsPanel) {
+        this.selectedVehicle.clear();
       }
     });
   }
@@ -94,6 +104,7 @@ export class LiveMap implements AfterViewInit, OnDestroy {
     const onMap = vehicles.filter((vehicle) => vehicleStatus(vehicle, now) !== 'expired');
 
     this.latest = onMap;
+    this.selectedVehicle.refresh(onMap);
     // The filter offers the lines that are out there right now, which only the poll knows.
     this.lineFilter.setVehiclesOnMap(onMap);
     this.vehicles.update(filterVehicles(onMap, this.lineFilter.selected()), now);
@@ -101,6 +112,11 @@ export class LiveMap implements AfterViewInit, OnDestroy {
 
   private openLineFilter(): void {
     this.panel.open({ title: LINE_FILTER_TEXT.title, component: LineFilterPanel });
+  }
+
+  private openDetails(vehicle: Vehicle): void {
+    this.selectedVehicle.select(vehicle);
+    this.panel.open({ title: VEHICLE_DETAILS_TEXT.title, component: VehicleDetailsPanel });
   }
 
   // The clean map is the default. The standard OpenStreetMap map is the second choice in the

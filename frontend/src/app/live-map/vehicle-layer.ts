@@ -1,7 +1,6 @@
 import * as L from 'leaflet';
 import type { Vehicle } from '../vehicles/vehicle';
 import { vehicleHeading } from '../vehicles/vehicle-heading';
-import { vehiclePopup } from '../vehicles/vehicle-popup';
 import { type VehicleStatus, vehicleStatus } from '../vehicles/vehicle-status';
 import { LABEL_MIN_ZOOM } from '../vehicles/vehicle-style.config';
 
@@ -12,6 +11,8 @@ const LABEL_HEIGHT = 14;
 // Leaves room for the heading arrow, so that it does not touch the line number when it points north.
 const LABEL_GAP = 8;
 const ICON_WIDTH = 44;
+// Lifts the selected vehicle above its neighbours, which Leaflet stacks by latitude.
+const SELECTED_Z_OFFSET = 1000;
 
 export const VEHICLE_ICON = {
   className: 'vehicle-marker',
@@ -21,13 +22,13 @@ export const VEHICLE_ICON = {
   // The rotation of the arrow, read by vehicle-marker.css.
   headingProperty: '--vehicle-heading',
   statusClassPrefix: 'vehicle-marker--',
+  selectedClass: 'vehicle-marker--selected',
   labelsHiddenClass: 'vehicle-labels-hidden',
   dotSize: DOT_SIZE,
   size: [ICON_WIDTH, LABEL_HEIGHT + LABEL_GAP + DOT_SIZE] as L.PointTuple,
   // The anchor points at the centre of the dot, not at the centre of the box. Anchoring the box
   // would draw every vehicle half a label north of where it actually is.
   anchor: [ICON_WIDTH / 2, LABEL_HEIGHT + LABEL_GAP + DOT_SIZE / 2] as L.PointTuple,
-  popupAnchor: [0, -DOT_SIZE / 2] as L.PointTuple,
 } as const;
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -60,7 +61,6 @@ function createIcon(line: string, status: VehicleStatus, heading: number | null)
     className: `${VEHICLE_ICON.className} ${statusClass(status)}`,
     iconSize: VEHICLE_ICON.size,
     iconAnchor: VEHICLE_ICON.anchor,
-    popupAnchor: VEHICLE_ICON.popupAnchor,
     html:
       `<span class="${VEHICLE_ICON.lineClass}">${escapeHtml(line)}</span>` +
       `<span class="${VEHICLE_ICON.dotClass}">${arrowHtml(heading)}</span>`,
@@ -86,6 +86,10 @@ export class VehicleLayer {
   private readonly group = L.layerGroup();
   private readonly tracked = new Map<number, TrackedVehicle>();
   private map?: L.Map;
+  private selectedId: number | null = null;
+
+  /** `onSelect` gets the latest data of a vehicle when its dot is clicked. */
+  constructor(private readonly onSelect: (vehicle: Vehicle) => void = () => undefined) {}
 
   addTo(map: L.Map): this {
     this.map = map;
@@ -143,16 +147,27 @@ export class VehicleLayer {
       if (tracked.heading !== heading) {
         this.turn(tracked, heading);
       }
-      // An open popup shows the new delay and age at once, instead of waiting to be reopened.
-      if (tracked.marker.isPopupOpen()) {
-        tracked.marker.getPopup()?.update();
-      }
     }
 
     for (const [vehicleId, tracked] of this.tracked) {
       if (!received.has(vehicleId)) {
         this.group.removeLayer(tracked.marker);
         this.tracked.delete(vehicleId);
+      }
+    }
+  }
+
+  /**
+   * Highlights one vehicle, or none for `null`. The choice outlives the marker: a vehicle that
+   * leaves the map and comes back, for example through the line filter, is highlighted again.
+   */
+  setSelected(vehicleId: number | null): void {
+    const previous = this.selectedId;
+    this.selectedId = vehicleId;
+    for (const id of [previous, vehicleId]) {
+      const tracked = id === null ? undefined : this.tracked.get(id);
+      if (tracked) {
+        this.highlight(tracked);
       }
     }
   }
@@ -171,15 +186,22 @@ export class VehicleLayer {
     const heading = vehicleHeading(vehicle);
     const marker = L.marker([vehicle.lat, vehicle.lon], {
       icon: createIcon(vehicle.line, status, heading),
-      // A click opens the popup. Keyboard focus stays off: 400 extra tab stops would make the rest
+      // A click selects the vehicle. Keyboard focus stays off: 400 extra tab stops would make the rest
       // of the page unreachable by keyboard.
       interactive: true,
       keyboard: false,
     });
     const tracked: TrackedVehicle = { marker, line: vehicle.line, status, heading, vehicle };
-    marker.bindPopup(() => vehiclePopup(tracked.vehicle, Date.now()));
+    marker.on('click', () => this.onSelect(tracked.vehicle));
     this.group.addLayer(marker);
+    this.highlight(tracked);
     return tracked;
+  }
+
+  private highlight(tracked: TrackedVehicle): void {
+    const selected = tracked.vehicle.vehicleId === this.selectedId;
+    tracked.marker.getElement()?.classList.toggle(VEHICLE_ICON.selectedClass, selected);
+    tracked.marker.setZIndexOffset(selected ? SELECTED_Z_OFFSET : 0);
   }
 
   private relabel(tracked: TrackedVehicle, line: string): void {

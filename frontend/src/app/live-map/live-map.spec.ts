@@ -5,7 +5,9 @@ import { EMPTY, Observable, Subject } from 'rxjs';
 import { PanelService } from '../panel/panel-service';
 import { LINE_FILTER_TEXT } from '../vehicles/line-filter-panel';
 import { LineFilterStore } from '../vehicles/line-filter-store';
+import { SelectedVehicleStore } from '../vehicles/selected-vehicle-store';
 import type { Vehicle } from '../vehicles/vehicle';
+import { VehicleDetailsPanel } from '../vehicles/vehicle-details-panel';
 import { VehiclesApi } from '../vehicles/vehicles-api';
 import { CLEAN_LAYER_FACTORY, type CleanLayerFactory } from './base-layers';
 import { LINE_FILTER_CONTROL } from './line-filter-control';
@@ -347,6 +349,109 @@ describe('LiveMap', () => {
 
       expect(shownLines()).toEqual(['8', '8']);
       expect(badge().textContent).toBe('1');
+    });
+  });
+
+  describe('with the vehicle details', () => {
+    const tram = vehicle({ vehicleId: 1, line: '8' });
+    const bus = vehicle({ vehicleId: 2, line: '123' });
+    let vehicles: Subject<Vehicle[]>;
+    let fixture: ComponentFixture<LiveMap>;
+    let element: HTMLElement;
+    let panel: PanelService;
+    let store: SelectedVehicleStore;
+
+    beforeEach(async () => {
+      vehicles = new Subject<Vehicle[]>();
+      ({ fixture, element } = await createMap(
+        () => Promise.resolve(L.layerGroup()),
+        vehicles.asObservable(),
+      ));
+      panel = TestBed.inject(PanelService);
+      store = TestBed.inject(SelectedVehicleStore);
+      vehicles.next([tram, bus]);
+    });
+
+    async function clickLine(line: string): Promise<void> {
+      const marker = Array.from(
+        element.querySelectorAll<HTMLElement>(`.${VEHICLE_ICON.className}`),
+      ).find((item) => item.querySelector(`.${VEHICLE_ICON.lineClass}`)?.textContent === line);
+      marker
+        ?.querySelector(`.${VEHICLE_ICON.dotClass}`)
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await fixture.whenStable();
+    }
+
+    function highlightedLines(): (string | null | undefined)[] {
+      return Array.from(element.querySelectorAll(`.${VEHICLE_ICON.selectedClass}`)).map(
+        (marker) => marker.querySelector(`.${VEHICLE_ICON.lineClass}`)?.textContent,
+      );
+    }
+
+    it('should open the details of the clicked vehicle and highlight it', async () => {
+      await clickLine('8');
+
+      expect(panel.content()?.component).toBe(VehicleDetailsPanel);
+      expect(store.vehicle()).toEqual(tram);
+      expect(highlightedLines()).toEqual(['8']);
+    });
+
+    it('should move to another vehicle when it is clicked', async () => {
+      await clickLine('8');
+
+      await clickLine('123');
+
+      expect(store.vehicle()).toEqual(bus);
+      expect(highlightedLines()).toEqual(['123']);
+    });
+
+    it('should refresh the details with every response', async () => {
+      await clickLine('8');
+
+      vehicles.next([{ ...tram, delaySeconds: 400 }, bus]);
+
+      expect(store.vehicle()?.delaySeconds).toBe(400);
+    });
+
+    it('should keep the panel open when the vehicle is gone', async () => {
+      await clickLine('8');
+
+      vehicles.next([bus]);
+      await fixture.whenStable();
+
+      expect(panel.content()?.component).toBe(VehicleDetailsPanel);
+      expect(store.vehicle()).toEqual(tram);
+      expect(store.tracked()).toBe(false);
+    });
+
+    it('should count a vehicle hidden by the line filter as still tracked', async () => {
+      await clickLine('8');
+      TestBed.inject(LineFilterStore).toggle('123');
+
+      vehicles.next([tram, bus]);
+      await fixture.whenStable();
+
+      expect(store.tracked()).toBe(true);
+    });
+
+    it('should remove the highlight when the panel is closed', async () => {
+      await clickLine('8');
+
+      panel.close();
+      await fixture.whenStable();
+
+      expect(store.vehicle()).toBeNull();
+      expect(highlightedLines()).toEqual([]);
+    });
+
+    it('should remove the highlight when the line filter takes the panel over', async () => {
+      await clickLine('8');
+
+      element.querySelector<HTMLButtonElement>(`.${LINE_FILTER_CONTROL.buttonClass}`)?.click();
+      await fixture.whenStable();
+
+      expect(panel.content()?.title).toBe(LINE_FILTER_TEXT.title);
+      expect(highlightedLines()).toEqual([]);
     });
   });
 });

@@ -1,0 +1,24 @@
+@if (store.vehicle(); as vehicle) {
+  <h3 class="route">{{ vehicle.line }} → {{ vehicle.headsign }}</h3>
+
+  @if (!store.tracked()) {
+    <p class="gone" role="status">{{ text.gone }}</p>
+  }
+
+  <dl class="details">
+    <div class="row">
+      <dt>{{ text.delay }}</dt>
+      <dd>{{ delay() }}</dd>
+    </div>
+    <div class="row">
+      <dt>{{ text.speed }}</dt>
+      <dd>{{ vehicle.speed }} km/h</dd>
+    </div>
+    <div class="row">
+      <dt>{{ text.code }}</dt>
+      <dd>{{ vehicle.vehicleCode }}</dd>
+    </div>
+  </dl>
+
+  <p class="updated">{{ updatedAgo() }}</p>
+}

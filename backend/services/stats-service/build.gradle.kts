@@ -12,6 +12,7 @@ dependencies {
     implementation(libs.spring.boot.jdbc)
     implementation(libs.spring.boot.flyway)
     implementation(libs.flyway.database.postgresql)
+    implementation(libs.jackson.csv)
     compileOnly(platform(SpringBootPlugin.BOM_COORDINATES))
     compileOnly(libs.lombok)
     annotationProcessor(platform(SpringBootPlugin.BOM_COORDINATES))

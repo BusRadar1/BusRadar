@@ -1,0 +1,6 @@
+CREATE TABLE stats.stops (
+    stop_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    lat DOUBLE PRECISION NOT NULL,
+    lon DOUBLE PRECISION NOT NULL
+);

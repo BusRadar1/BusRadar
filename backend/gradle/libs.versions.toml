@@ -28,6 +28,7 @@ awaitility = { module = "org.awaitility:awaitility" }
 postgresql = { module = "org.postgresql:postgresql" }
 lombok = { module = "org.projectlombok:lombok" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind" }
+jackson-csv = { module = "tools.jackson.dataformat:jackson-dataformat-csv" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
